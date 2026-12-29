@@ -1,0 +1,9 @@
+name: Something does not work
+description: Report a problem with the app, the bridge or the website
+labels: [bug]
+body:
+  - { type: markdown, attributes: { value: "Please leave out private skill text, prompts and keys. Security problems go to the private form on the Security tab." } }
+  - { type: textarea, id: what, attributes: { label: What happened, and what did you expect?, description: The steps that lead to it help most. }, validations: { required: true } }
+  - { type: input, id: version, attributes: { label: Skill Deck version, description: "Settings shows it.", placeholder: "0.9.0" }, validations: { required: true } }
+  - { type: input, id: system, attributes: { label: Windows and Claude Code versions, placeholder: "Windows 11 25H2, Claude Code 2.1.358" }, validations: { required: true } }
+  - { type: textarea, id: more, attributes: { label: Screenshot or message } }

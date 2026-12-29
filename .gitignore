@@ -1,0 +1,9 @@
+/target
+/dist
+/shots
+/demo/run
+/tests/local
+*.log
+__pycache__
+assets/sheet.png
+.env*

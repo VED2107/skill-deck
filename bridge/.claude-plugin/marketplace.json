@@ -1,0 +1,6 @@
+{
+  "name": "skill-deck",
+  "description": "The Skill Deck desktop app's bridge into Claude Code",
+  "owner": { "name": "Snowbros" },
+  "plugins": [{ "name": "skill-deck", "source": "./", "description": "Connects Claude Code sessions to the Skill Deck desktop app" }]
+}

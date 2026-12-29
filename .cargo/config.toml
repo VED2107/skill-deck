@@ -1,0 +1,5 @@
+# rust-lld ships with the toolchain and links much faster than the default linker.
+[target.x86_64-pc-windows-msvc]
+linker = "rust-lld"
+# The C runtime is built in, so the program runs on a PC without the Visual C++ package.
+rustflags = ["-C", "target-feature=+crt-static"]

@@ -1,0 +1,5 @@
+app: [{ changed-files: [{ any-glob-to-any-file: ["src/**", "assets/**", "Cargo.*", "build.rs"] }] }]
+bridge: [{ changed-files: [{ any-glob-to-any-file: ["bridge/**"] }] }]
+website: [{ changed-files: [{ any-glob-to-any-file: ["website/**"] }] }]
+documentation: [{ changed-files: [{ any-glob-to-any-file: ["**/*.md"] }] }]
+ci: [{ changed-files: [{ any-glob-to-any-file: [".github/**", "release.sh", "release-please-config.json"] }] }]

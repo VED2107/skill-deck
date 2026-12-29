@@ -1,0 +1,24 @@
+{
+  "rows": [
+    [
+      "Start until the window is there",
+      "0.4 s"
+    ],
+    [
+      "Shortcut until the window is there",
+      "12 ms"
+    ],
+    [
+      "Memory while waiting in the background",
+      "58 MB"
+    ],
+    [
+      "Memory with the window open",
+      "84 MB"
+    ],
+    [
+      "Size of the download",
+      "11.7 MB"
+    ]
+  ]
+}

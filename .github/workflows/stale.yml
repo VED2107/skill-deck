@@ -1,0 +1,16 @@
+name: Waiting for an answer
+on:
+  schedule: [{ cron: "20 4 * * 1" }]
+permissions:
+  contents: read
+jobs:
+  stale:
+    runs-on: ubuntu-latest
+    permissions: { issues: write, pull-requests: write }
+    steps:
+      - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
+        with:
+          only-labels: needs-info # nothing else is ever closed automatically
+          days-before-stale: 21
+          days-before-close: 14
+          stale-issue-message: "This is waiting for the details asked for above. It closes in two weeks without them; a reply keeps it open."

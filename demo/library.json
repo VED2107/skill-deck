@@ -1,0 +1,354 @@
+{
+ "skills": [
+  {
+   "source": "Personal",
+   "name": "type-director",
+   "description": "Choose and pair typefaces, set a type scale, and tune tracking and leading for editorial, portfolio and product pages."
+  },
+  {
+   "source": "Personal",
+   "name": "scroll-choreography",
+   "description": "Plan scroll-linked motion for cinematic pages: pinned scenes, scrubbed timelines, reveals and calm endings. Covers reduced motion."
+  },
+  {
+   "source": "Personal",
+   "name": "interaction-polish",
+   "description": "Refine hover, press, focus and drag interactions until an interface feels immediate. Advanced gestures, springs and interruption."
+  },
+  {
+   "source": "Personal",
+   "name": "case-study-writer",
+   "description": "Write portfolio case studies that show the problem, the decision and the result without filler."
+  },
+  {
+   "source": "Personal",
+   "name": "color-room",
+   "description": "Build a palette from one material, test contrast on every surface, and name colours by the job they do."
+  },
+  {
+   "source": "Personal",
+   "name": "release-notes",
+   "description": "Turn merged pull requests into release notes people read."
+  },
+  {
+   "source": "Personal",
+   "name": "bug-diary",
+   "description": "Investigate a bug in small written steps: reproduce, narrow, explain, then fix the cause."
+  },
+  {
+   "source": "Personal",
+   "name": "sql-second-look",
+   "description": "Review a slow Postgres query plan, find the missing index and explain the trade."
+  },
+  {
+   "source": "Personal",
+   "name": "quiet-commits",
+   "description": "Split a messy working tree into small commits with honest messages."
+  },
+  {
+   "source": "Personal",
+   "name": "meeting-to-plan",
+   "description": "Turn rough notes into a plan with owners, risks and the first task."
+  },
+  {
+   "source": "studio-kit",
+   "name": "cinematic-hero",
+   "description": "Compose a cinematic opening for a landing page or portfolio: one image, one line, one reveal."
+  },
+  {
+   "source": "studio-kit",
+   "name": "grid-and-rhythm",
+   "description": "Set a layout grid and vertical rhythm for editorial web design, then break it once on purpose."
+  },
+  {
+   "source": "studio-kit",
+   "name": "webgl-moment",
+   "description": "Add one WebGL scene to a portfolio site with a budget, a fallback and a reason. Interactive shaders and depth."
+  },
+  {
+   "source": "studio-kit",
+   "name": "page-transitions",
+   "description": "Continuous transitions between pages with shared elements and view transitions."
+  },
+  {
+   "source": "studio-kit",
+   "name": "photo-direction",
+   "description": "Direct product and portrait photography: light, crop, grade and consistent framing."
+  },
+  {
+   "source": "studio-kit",
+   "name": "portfolio-structure",
+   "description": "Decide what a portfolio shows first, what it leaves out and how a visitor moves between projects."
+  },
+  {
+   "source": "studio-kit",
+   "name": "brand-voice",
+   "description": "Define a brand voice with examples of what it says and what it never says."
+  },
+  {
+   "source": "studio-kit",
+   "name": "logo-geometry",
+   "description": "Draw a logo mark on a small set of angles and check it from 16 pixels to a poster."
+  },
+  {
+   "source": "studio-kit",
+   "name": "motion-tokens",
+   "description": "Name durations, curves and springs as design tokens and apply them across a product."
+  },
+  {
+   "source": "studio-kit",
+   "name": "sound-of-ui",
+   "description": "Add restrained interface sound with a mute switch and no surprises."
+  },
+  {
+   "source": "frontend-lab",
+   "name": "react-render-audit",
+   "description": "Find unnecessary React renders and fix them at the right level."
+  },
+  {
+   "source": "frontend-lab",
+   "name": "css-container-first",
+   "description": "Lay out components with container queries, subgrid and logical properties."
+  },
+  {
+   "source": "frontend-lab",
+   "name": "form-that-forgives",
+   "description": "Build accessible forms: labels, errors, autofill, recovery and keyboard order."
+  },
+  {
+   "source": "frontend-lab",
+   "name": "next-cache-map",
+   "description": "Explain what a Next.js route caches, for how long and what clears it."
+  },
+  {
+   "source": "frontend-lab",
+   "name": "bundle-diet",
+   "description": "Measure a frontend bundle and remove what no visitor needs."
+  },
+  {
+   "source": "frontend-lab",
+   "name": "image-pipeline",
+   "description": "Serve responsive images in modern formats with correct sizes and no layout shift."
+  },
+  {
+   "source": "frontend-lab",
+   "name": "theme-switch",
+   "description": "Light and dark themes from one token set, without a flash on load."
+  },
+  {
+   "source": "frontend-lab",
+   "name": "table-stakes",
+   "description": "Data tables that sort, resize, virtualise and still work with a screen reader."
+  },
+  {
+   "source": "Plugin: testkit",
+   "name": "testkit:write-first-test",
+   "description": "Start from the smallest failing test that proves the behaviour, then make it pass."
+  },
+  {
+   "source": "Plugin: testkit",
+   "name": "testkit:flaky-hunt",
+   "description": "Find why a test sometimes fails: time, order, network or shared state."
+  },
+  {
+   "source": "Plugin: testkit",
+   "name": "testkit:browser-journeys",
+   "description": "Browser tests for the few journeys that must never break. Playwright."
+  },
+  {
+   "source": "Plugin: testkit",
+   "name": "testkit:visual-diff",
+   "description": "Compare screenshots before and after a design change and review the differences."
+  },
+  {
+   "source": "Plugin: testkit",
+   "name": "testkit:review-the-diff",
+   "description": "Review a diff for correctness first, then risk, then style. Quotes the line for each finding."
+  },
+  {
+   "source": "Plugin: testkit",
+   "name": "testkit:contract-tests",
+   "description": "Check that an API and its clients still agree."
+  },
+  {
+   "source": "Plugin: testkit",
+   "name": "testkit:load-in-small",
+   "description": "A short load test that finds the first thing to break."
+  },
+  {
+   "source": "Plugin: shipyard",
+   "name": "shipyard:preview-deploys",
+   "description": "A preview address for every branch, with safe defaults for secrets."
+  },
+  {
+   "source": "Plugin: shipyard",
+   "name": "shipyard:ci-in-minutes",
+   "description": "Make a CI pipeline faster by measuring it, caching the right things and running in parallel."
+  },
+  {
+   "source": "Plugin: shipyard",
+   "name": "shipyard:docker-slim",
+   "description": "Small, repeatable Docker images with a non-root user."
+  },
+  {
+   "source": "Plugin: shipyard",
+   "name": "shipyard:terraform-review",
+   "description": "Read a Terraform plan and point at what would be replaced or exposed."
+  },
+  {
+   "source": "Plugin: shipyard",
+   "name": "shipyard:rollback-first",
+   "description": "Write the way back before the deploy, then rehearse it."
+  },
+  {
+   "source": "Plugin: shipyard",
+   "name": "shipyard:incident-notes",
+   "description": "Keep a timeline during an incident and write a short review after it."
+  },
+  {
+   "source": "Plugin: guardrail",
+   "name": "guardrail:threat-model-lite",
+   "description": "A one-page threat model: what we protect, from whom and what we accept."
+  },
+  {
+   "source": "Plugin: guardrail",
+   "name": "guardrail:secret-sweep",
+   "description": "Look for keys and tokens in a repository and its history, and explain how to rotate them."
+  },
+  {
+   "source": "Plugin: guardrail",
+   "name": "guardrail:auth-review",
+   "description": "Security review of sign-in, sessions and access checks, route by route."
+  },
+  {
+   "source": "Plugin: guardrail",
+   "name": "guardrail:dependency-watch",
+   "description": "Judge an update or advisory by what the project really calls."
+  },
+  {
+   "source": "Plugin: guardrail",
+   "name": "guardrail:input-boundaries",
+   "description": "Validate untrusted input where it enters and nowhere else. Security."
+  },
+  {
+   "source": "Plugin: docsmith",
+   "name": "docsmith:readme-that-works",
+   "description": "A README a stranger can follow from clone to running."
+  },
+  {
+   "source": "Plugin: docsmith",
+   "name": "docsmith:api-reference",
+   "description": "Document an API from its types, with one real example each."
+  },
+  {
+   "source": "Plugin: docsmith",
+   "name": "docsmith:pdf-reports",
+   "description": "Create clean PDF reports with tables, page numbers and a cover."
+  },
+  {
+   "source": "Plugin: docsmith",
+   "name": "docsmith:spreadsheet-care",
+   "description": "Read and write xlsx files without losing formulas or formats."
+  },
+  {
+   "source": "Plugin: docsmith",
+   "name": "docsmith:slides-with-a-point",
+   "description": "Presentation slides where each one makes a single claim."
+  },
+  {
+   "source": "data-desk",
+   "name": "schema-in-steps",
+   "description": "Change a database schema in steps that are safe while the app runs. Migration."
+  },
+  {
+   "source": "data-desk",
+   "name": "postgres-basics",
+   "description": "Keys, indexes and constraints for a new Postgres schema."
+  },
+  {
+   "source": "data-desk",
+   "name": "queue-or-cron",
+   "description": "Choose between a queue, a schedule and doing it now. Backend."
+  },
+  {
+   "source": "data-desk",
+   "name": "api-errors",
+   "description": "Error shapes an API client can act on. Backend design."
+  },
+  {
+   "source": "data-desk",
+   "name": "python-scripts",
+   "description": "One-file Python tools with a clear command line."
+  },
+  {
+   "source": "data-desk",
+   "name": "cache-with-care",
+   "description": "What to cache in a backend, for how long and how it is cleared."
+  },
+  {
+   "source": "agent-notes",
+   "name": "mcp-server-starter",
+   "description": "Write a small MCP server with one tool, tests and clear errors."
+  },
+  {
+   "source": "agent-notes",
+   "name": "skill-writer",
+   "description": "Write a skill: a short trigger, clear steps and nothing the model already knows."
+  },
+  {
+   "source": "agent-notes",
+   "name": "context-budget",
+   "description": "Measure what fills an agent's context and trim it."
+  },
+  {
+   "source": "agent-notes",
+   "name": "subagent-brief",
+   "description": "Brief a subagent so it returns an answer, not a diary."
+  },
+  {
+   "source": "This project",
+   "name": "atlas-house-style",
+   "description": "How this portfolio looks and sounds: type, colour, motion and the words we avoid."
+  },
+  {
+   "source": "This project",
+   "name": "atlas-add-project",
+   "description": "Add a project to the portfolio: content file, images, preview card and checks."
+  },
+  {
+   "source": "Commands",
+   "name": "morning",
+   "description": "Summarise what changed since yesterday and what is blocked."
+  },
+  {
+   "source": "Commands",
+   "name": "ship-check",
+   "description": "Type check, lint and test, then list what is left before release."
+  }
+ ],
+ "presets": {
+  "Portfolio build": [
+   "type-director",
+   "scroll-choreography",
+   "cinematic-hero",
+   "interaction-polish"
+  ],
+  "Careful release": [
+   "testkit:write-first-test",
+   "testkit:review-the-diff",
+   "shipyard:rollback-first"
+  ],
+  "Security pass": [
+   "guardrail:threat-model-lite",
+   "guardrail:auth-review",
+   "guardrail:secret-sweep"
+  ]
+ },
+ "favorites": [
+  "scroll-choreography",
+  "type-director",
+  "testkit:review-the-diff",
+  "bug-diary",
+  "portfolio-structure"
+ ]
+}
