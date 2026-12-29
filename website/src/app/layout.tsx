@@ -20,11 +20,15 @@ export const viewport: Viewport = { themeColor: "#161412", colorScheme: "dark li
 
 const PAGES = [["Docs", "/docs"], ["Install", "/install"], ["Changelog", "/changelog"], ["Privacy", "/privacy"], ["FAQ", "/faq"], ["Support", "/support"], ["Case study", "/case-study"]];
 
+// If the image host fails, the picture loads from this domain instead.
+const imageFallback = `addEventListener("error",function(e){var i=e.target,h="https://snowbros-img.pages.dev/skilldeck.snowbros.me";if(i.tagName!=="IMG"||(i.currentSrc||i.src).indexOf(h))return;[...((i.closest("picture")||i).children),i].forEach(function(n){["srcset","src"].forEach(function(a){var v=n.getAttribute(a);if(v)n.setAttribute(a,v.replaceAll(h,""))})})},true)`;
+
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${archivo.variable} ${geist.variable}`} suppressHydrationWarning>
       <body>
         <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
+        <script dangerouslySetInnerHTML={{ __html: imageFallback }} />
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-ivory focus:px-4 focus:py-2 focus:text-ink">Skip to content</a>
         <header className="absolute inset-x-0 top-0 z-30 text-ivory">
           <div className="wrap flex h-20 items-center justify-between gap-6">
