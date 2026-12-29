@@ -194,7 +194,7 @@ impl Deck {
             .child(div().absolute().left(px(20.)).bottom(px(14.)).right(px(20.)).flex().items_center().gap(px(14.)).text_size(px(12.)).text_color(rgb(MUTED))
                 .children([(ORANGE, "Your focus"), (AMBER, "Used by Claude"), (0x8d8477, "File")].map(|(c, n)| div().flex_none().flex().items_center().gap(px(6.)).child(div().size(px(7.)).rounded_full().bg(rgb(c))).child(n)))
                 .child(div().flex_1()).when_some(label, |e, l| e.child(div().min_w_0().truncate().font_family(*MONO).text_color(rgb(SOFT)).child(l))))
-            .when(c.graph.files.is_empty(), |e| e.child(div().absolute().inset_0().flex().flex_col().items_center().justify_center().gap(px(6.)).child(if c.loading { "Reading the project" } else { "No source files in this folder" }).when(!c.loading, |e| e.child(div().text_size(px(13.)).text_color(rgb(MUTED)).child("The map follows the project Claude works in. To see another one, choose its folder.")))))
+            .when(c.graph.files.is_empty(), |e| e.child(div().absolute().inset_0().flex().flex_col().items_center().justify_center().gap(px(6.)).child(if c.loading { "Reading the project" } else { "No files in this folder" }).when(!c.loading, |e| e.child(div().text_size(px(13.)).text_color(rgb(MUTED)).child("The map follows the project Claude works in. To see another one, choose its folder.")))))
             .into_any_element()
     }
 
@@ -233,7 +233,7 @@ impl Deck {
             };
             div().id("file-info").flex_none().max_h(px(300.)).overflow_y_scroll().p(px(16.)).border_t_1().border_color(rgb(LINE)).flex().flex_col().gap(px(10.))
                 .child(div().font_family(*DISPLAY).font_weight(FontWeight::SEMIBOLD).text_size(px(15.)).truncate().child(f.path.rsplit('/').next().unwrap_or("").to_string()))
-                .child(div().flex().flex_col().gap(px(4.)).child(fact("Size", format!("{} lines, about {} tokens", f.lines, tokens(f.tokens as u64))))
+                .child(div().flex().flex_col().gap(px(4.)).child(fact("Size", if f.lines > 0 { format!("{}, about {} tokens", f.size(), tokens(f.tokens as u64)) } else { f.size() }))
                     .when(!f.symbols.is_empty(), |e| e.child(fact("Defines", f.symbols.iter().take(5).map(|s| s.0.as_str()).collect::<Vec<_>>().join(", ") + if f.symbols.len() > 5 { " and more" } else { "" }))))
                 .child(links("Used by", &c.used_by[i], cx)).child(links("Imports", &f.uses, cx))
                 .child(div().flex().gap(px(8.))

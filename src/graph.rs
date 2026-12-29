@@ -1,4 +1,4 @@
-//! The import graph of a project: which file uses which, and what each one defines. Reads source files; runs only `git ls-files`.
+//! The import graph of a project: which file uses which, and what each one defines. Every file is listed, only source files are read; runs only `git ls-files`.
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -8,7 +8,7 @@ const SOURCES: [&str; 25] = [
     "ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts", "vue", "svelte", "css", "scss", "py", "rs", "go", "java", "kt", "swift", "dart", "c", "h", "cpp", "hpp", "cs", "sql",
 ];
 const SKIP: [&str; 10] = ["node_modules", "target", "dist", "build", "out", "vendor", "coverage", "__pycache__", "venv", ".next"];
-/// shortcut: larger repositories show their first files by path; raise it when the map stays readable and smooth beyond this.
+/// shortcut: larger repositories show source files first, then the rest by path; raise it when the map stays readable and smooth beyond this.
 const MAX_FILES: usize = 4000;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -44,14 +44,14 @@ fn list(root: &Path) -> Vec<String> {
             v
         }
     };
-    v.retain(|p| {
-        let ext = p.rsplit('.').next().unwrap_or("");
-        SOURCES.contains(&ext) && !p.contains(".min.") && !p.ends_with(".d.ts") && !p.split('/').any(|s| SKIP.contains(&s))
-    });
+    v.retain(|p| !p.split('/').any(|s| SKIP.contains(&s)));
     v.sort();
     v.dedup();
     v
 }
+
+/// Files the map opens. Everything else, such as `.env`, documents and images, is listed by name and size only.
+fn source(p: &str) -> bool { SOURCES.contains(&p.rsplit('.').next().unwrap_or("")) && !p.contains(".min.") && !p.ends_with(".d.ts") }
 
 /// The text between the first pair of quotes.
 fn quoted(s: &str) -> Option<&str> {
@@ -155,17 +155,18 @@ impl Resolver<'_> {
 
 /// Build the graph, reusing what `old` already parsed for files whose size and time are unchanged.
 pub fn build(root: &Path, old: Graph) -> Graph {
-    let paths = list(root);
+    let mut paths = list(root);
     let total = paths.len();
+    if total > MAX_FILES { paths.sort_by_key(|p| !source(p)); paths.truncate(MAX_FILES); paths.sort(); }
     let mut known: HashMap<String, File> = if old.root == root { old.files.into_iter().map(|f| (f.path.clone(), f)).collect() } else { HashMap::new() };
-    let jobs: Vec<(String, Option<File>)> = paths.into_iter().take(MAX_FILES).map(|p| { let o = known.remove(&p); (p, o) }).collect();
+    let jobs: Vec<(String, Option<File>)> = paths.into_iter().map(|p| { let o = known.remove(&p); (p, o) }).collect();
     let mut files: Vec<File> = std::thread::scope(|s| {
         let hs: Vec<_> = jobs.chunks(jobs.len().div_ceil(6).max(1)).map(|c| s.spawn(move || c.iter().filter_map(|(p, o)| {
             let full = root.join(p);
-            let m = fs::metadata(&full).ok()?;
+            let m = fs::metadata(&full).ok().filter(|m| m.is_file())?;
             let stamp = (m.len(), m.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_millis() as u64);
             if let Some(o) = o.as_ref().filter(|o| o.stamp == stamp) { return Some(File { uses: vec![], ..o.clone() }); }
-            if m.len() > 600_000 { return None; }
+            if !source(p) || m.len() > 600_000 { return Some(File { path: p.clone(), stamp, ..File::default() }); }
             let text = String::from_utf8_lossy(&fs::read(full).ok()?).into_owned();
             let (imports, symbols) = parse(p, &text);
             Some(File { path: p.clone(), lines: text.lines().count() as u32, tokens: (m.len() / 4) as u32, symbols, uses: vec![], imports, stamp })
@@ -201,6 +202,12 @@ pub fn open(root: &Path) -> Graph {
     new
 }
 
+impl File {
+    /// Lines for files the map has read, otherwise the size on disk.
+    pub fn size(&self) -> String {
+        match self.stamp.0 { _ if self.lines > 0 => format!("{} lines", self.lines), b if b < 1000 => format!("{b} bytes"), b if b < 1_000_000 => format!("{} KB", b / 1000), b => format!("{:.1} MB", b as f64 / 1e6) }
+    }
+}
 impl Graph {
     pub fn used_by(&self) -> Vec<Vec<u32>> {
         let mut v = vec![vec![]; self.files.len()];
@@ -237,7 +244,7 @@ impl Graph {
         if q.trim().is_empty() {
             let mut dirs: BTreeMap<String, (usize, u32)> = BTreeMap::new();
             for f in &self.files { let d = f.path.split('/').take(2).collect::<Vec<_>>(); let e = dirs.entry(if d.len() > 1 && f.path.matches('/').count() > 1 { d.join("/") } else { parent(&f.path).into() }).or_default(); e.0 += 1; e.1 += f.lines; }
-            let _ = writeln!(o, "{} source files{}. Folders (files, lines):", self.total, if self.total > self.files.len() { format!(", {} mapped", self.files.len()) } else { String::new() });
+            let _ = writeln!(o, "{} files{}. Folders (files, lines):", self.total, if self.total > self.files.len() { format!(", {} mapped", self.files.len()) } else { String::new() });
             let mut d: Vec<_> = dirs.into_iter().collect();
             d.sort_by_key(|x| std::cmp::Reverse(x.1.0));
             for (k, (n, l)) in d.iter().take(20) { let _ = writeln!(o, "{}/ {n}, {l}", if k.is_empty() { "." } else { k }); }
@@ -252,7 +259,7 @@ impl Graph {
         let ws: Vec<String> = q.split_whitespace().map(str::to_lowercase).collect();
         for (_, i) in hits.iter().take(8) {
             let f = &self.files[*i];
-            let _ = writeln!(o, "{} ({} lines)", f.path, f.lines);
+            let _ = writeln!(o, "{} ({})", f.path, f.size());
             let mut sy: Vec<_> = f.symbols.iter().map(|s| (!ws.iter().any(|w| s.0.to_lowercase().contains(w.as_str())), s)).collect();
             sy.sort_by_key(|s| s.0);
             if !sy.is_empty() { let _ = writeln!(o, "  defines: {}{}", sy.iter().take(12).map(|(_, (n, l))| format!("{n}:{l}")).collect::<Vec<_>>().join(", "), if sy.len() > 12 { format!(" and {} more", sy.len() - 12) } else { String::new() }); }
@@ -354,6 +361,14 @@ mod tests {
         assert_eq!(build(&d, g.clone()), g);
         fs::write(d.join("components/card.tsx"), "export const Renamed = 1").unwrap();
         assert!(build(&d, g).answer("Renamed").contains("Renamed:1"));
+        let _ = fs::remove_dir_all(d);
+    }
+    #[test] fn lists_every_file_and_reads_only_source() {
+        let (d, g) = at(&[("REPORT.md", "import './a'"), (".env", "KEY=1\nB=2"), ("a.ts", "import d from './data.json'"), ("data.json", "{}"), ("node_modules/x.md", "")]);
+        assert_eq!(g.files.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(), [".env", "REPORT.md", "a.ts", "data.json"]);
+        assert!(g.files.iter().all(|f| f.path == "a.ts" || (f.lines == 0 && f.imports.is_empty() && f.symbols.is_empty())));
+        assert_eq!(uses(&g, "a.ts"), ["data.json"]);
+        assert!(g.answer("report").starts_with("REPORT.md (12 bytes)"), "{}", g.answer("report"));
         let _ = fs::remove_dir_all(d);
     }
     #[test] fn layout_is_stable_and_bounded() {

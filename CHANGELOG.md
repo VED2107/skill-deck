@@ -20,7 +20,7 @@ The first public version of Skill Deck: every Claude Code skill you have, behind
 
 ### Codebase
 
-* A 3D map of the project, built on your PC, to mark where Claude should start
+* A 3D map of the project with every file in it, built on your PC, to mark where Claude should start
 * A lookup tool that lets Claude ask the map and answers with paths and line numbers
 
 ### Setup
