@@ -81,7 +81,7 @@ export default async function Home() {
           {MOVES.map(([verb, t, d, img, alt], i) => (
             <div key={verb} className={`move ${TONES[i]}`}>
               <div className="move-text"><p className="move-verb font-display">{verb}</p><h3 className="mt-5">{t}</h3><p className="mt-3 max-w-[40ch]">{d}</p></div>
-              <Image src={img} alt={alt} sizes="(max-width: 1024px) 92vw, 62vw" className="shot window" />
+              <Image loading="eager" fetchPriority="low" src={img} alt={alt} sizes="(max-width: 1024px) 92vw, 62vw" className="shot window" />
             </div>
           ))}
         </div></div>
@@ -97,7 +97,7 @@ export default async function Home() {
         <h2 data-rise className="wrap">All of it, wherever it lives</h2>
         <div className="wrap mt-16 grid items-center gap-16 lg:mt-24 lg:grid-cols-[1.7fr_1fr] lg:gap-28">
           <div className="apart"><div className="apart-card lean" aria-hidden="true" /><div className="apart-body">
-            {PANES.map((clip, i) => <Image key={clip} src={collections} alt={i ? "" : "All skills with the Source filter open, listing personal skills, plugins and collections"} sizes="(max-width: 1024px) 92vw, 55vw" className="shot" style={{ clipPath: clip }} />)}
+            {PANES.map((clip, i) => <Image loading="eager" fetchPriority="low" key={clip} src={collections} alt={i ? "" : "All skills with the Source filter open, listing personal skills, plugins and collections"} sizes="(max-width: 1024px) 92vw, 55vw" className="shot" style={{ clipPath: clip }} />)}
           </div></div>
           <dl className="grid gap-6">{WHERE.map(([t, d], i) => <div key={t} data-rise style={{ "--i": i } as React.CSSProperties}><dt className="font-display text-xl font-bold tracking-tight">{t}</dt><dd className="mt-1 text-soft">{d}</dd></div>)}</dl>
         </div>
@@ -107,7 +107,7 @@ export default async function Home() {
         <div className="wrap py-24 md:py-32">
           <div className="grid items-end gap-6 md:grid-cols-[1.2fr_1fr]"><h2 data-rise>Two sessions, two decks</h2><p data-rise className="lede" style={{ "--i": 1 } as React.CSSProperties}>A selection belongs to one session. Give the site its design skills and the API its security review; neither hears about the other.</p></div>
           <div className="split mt-14 grid gap-8 md:grid-cols-2">
-            {([[sessionA, "atlas-portfolio", "on Opus at high effort, with four design skills"], [sessionB, "harbor-api", "on Sonnet at medium effort, with three security skills"]] as const).map(([img, n, d], i) => <figure key={n} className={i ? "md:mt-20" : ""}><Image src={img} alt={`Skill Deck pointed at the session ${n}`} sizes="(max-width: 768px) 92vw, 46vw" className="shot" /><figcaption className="mt-4"><b>{n}</b> {d}</figcaption></figure>)}
+            {([[sessionA, "atlas-portfolio", "on Opus at high effort, with four design skills"], [sessionB, "harbor-api", "on Sonnet at medium effort, with three security skills"]] as const).map(([img, n, d], i) => <figure key={n} className={i ? "md:mt-20" : ""}><Image loading="eager" fetchPriority="low" src={img} alt={`Skill Deck pointed at the session ${n}`} sizes="(max-width: 768px) 92vw, 46vw" className="shot" /><figcaption className="mt-4"><b>{n}</b> {d}</figcaption></figure>)}
           </div>
         </div>
       </section>
@@ -116,7 +116,7 @@ export default async function Home() {
         <div className="wrap grid items-end gap-6 md:grid-cols-[1.2fr_1fr]"><h2 data-rise>Change the mind, mid-thought</h2><p data-rise className="lede text-soft" style={{ "--i": 1 } as React.CSSProperties}>Pick the model and how hard it thinks from the bar under your skills. Claude takes both at its next step. Nothing restarts, and nothing you were typing is lost.</p></div>
         <Dial />
         <div className="wrap grid items-center gap-x-14 gap-y-6 py-14 md:grid-cols-[1.4fr_1fr]">
-          <Image data-rise src={bar} alt="The bar in Skill Deck: effort levels from low to max, with the session, model and effort buttons below" sizes="(max-width: 768px) 92vw, 56vw" className="shot" />
+          <Image loading="eager" fetchPriority="low" data-rise src={bar} alt="The bar in Skill Deck: effort levels from low to max, with the session, model and effort buttons below" sizes="(max-width: 768px) 92vw, 56vw" className="shot" />
           <p data-rise className="text-soft" style={{ "--i": 1 } as React.CSSProperties}>The same controls in the app. Effort counts for one session. A new model also becomes the default for new sessions, as it does in Claude Code. More effort takes longer and uses more of your plan. The list shows the models your own Claude Code offers.</p>
         </div>
       </section>

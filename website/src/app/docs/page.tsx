@@ -6,7 +6,7 @@ import presets from "@/shots/presets.png";
 import effort from "@/shots/effort.png";
 import settings from "@/shots/settings.png";
 
-const Shot = ({ src, alt }: { src: StaticImageData; alt: string }) => <Image src={src} alt={alt} sizes="(max-width: 800px) 92vw, 760px" className="shot my-6" />;
+const Shot = ({ src, alt }: { src: StaticImageData; alt: string }) => <Image loading="eager" src={src} alt={alt} sizes="(max-width: 800px) 92vw, 760px" className="shot my-6" />;
 export const metadata: Metadata = { title: "Documentation", description: "How to use Skill Deck: search, presets, scopes, sessions, models, effort, the codebase map and every keyboard shortcut.", alternates: { canonical: "/docs" } };
 const KEYS = [["Ctrl+Shift+K", "Open the quick deck, from any program"], ["Up, Down, Page Up, Page Down", "Move through the list"], ["Enter", "Select or remove the highlighted skill"], ["Ctrl+Enter", "Apply the selection"], ["Ctrl+Backspace", "Clear the selection"], ["Ctrl+Tab", "Next session"], ["Ctrl+J", "Next scope"], ["Ctrl+D", "Add to favorites"], ["Ctrl+S", "Save the selection as a preset"], ["Ctrl+E", "Quick deck or full deck"], ["Ctrl+M", "Constellation"], ["Ctrl+G", "Codebase"], ["Ctrl+Comma", "Settings"], ["Tab, Shift+Tab", "Move between controls"], ["Esc", "Clear the search, then close"]];
 export default function Page() {
