@@ -22,7 +22,7 @@ Claude Code skills pile up: your own, those from plugins, whole collections. Ins
 
 You need 64-bit Windows and [Claude Code](https://code.claude.com). Tested on Windows 11. Run [`SkillDeckSetup.exe`](https://github.com/VED2107/skill-deck/releases/latest/download/SkillDeckSetup.exe); it needs no administrator rights. Sessions connect when they start, so restart the ones that are open.
 
-This is a beta and the installer is not code signed yet: Windows will say the publisher is unknown. Every release lists its SHA-256 and has a [build attestation](SECURITY.md).
+The installer is not code signed yet: Windows will say the publisher is unknown. Every release lists its SHA-256 and has a [build attestation](SECURITY.md).
 
 [Update, remove, troubleshoot](https://skilldeck.snowbros.me/install) · [Known limits](https://skilldeck.snowbros.me/docs) · [Changelog](CHANGELOG.md)
 
