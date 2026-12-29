@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { Article } from "@/components/Article";
+import { Rise } from "@/components/client";
+import { Article, Stays } from "@/components/Article";
 
 export const metadata: Metadata = { title: "Privacy", description: "What Skill Deck reads, what it keeps on your PC, and the two things that leave it.", alternates: { canonical: "/privacy" } };
 export default function Page() {
   return (
-    <Article title="Privacy" lede="No account, no analytics, no crash reports. Here is everything the app reads, keeps and sends.">
+    <Article path="/privacy" title="Nothing to hide." lede="No account, no analytics, no crash reports. Here is everything the app reads, keeps and sends." wide={<div className="light overflow-clip pb-6"><Rise /><Stays /></div>}>
       <h2>What the app reads</h2>
       <ul><li>The start of each skill file, for its name and description</li><li>Claude Code’s settings and plugin list, to know what is installed and turned on</li><li>Claude Code’s list of open sessions: name, folder and whether it is busy</li><li>The code of the project you open in Codebase, to find definitions and imports</li></ul>
       <p>It does not read your conversations, your prompts or your keys. Skill files are treated as text from a stranger: they are read, never run.</p>

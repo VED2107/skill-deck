@@ -8,8 +8,7 @@ export const metadata: Metadata = { title: "Download for Windows", description: 
 export default async function Page() {
   const r = await latest();
   return (
-    <Article title="Download" lede={`Version ${r.version}, beta. Free and open source.`}>
-      <p className="my-6!"><a href={DOWNLOAD} className="btn btn-dark ml-2 no-underline!">Download for Windows</a></p>
+    <Article path="/download" title="Take it with you." lede={`Version ${r.version}, beta. Free and open source.`} wide={<div className="get-stack pb-24"><p><span>Version {r.version}<br />{day(r.date)}</span></p><a href={DOWNLOAD}><span>Download <small>for Windows, {megabytes(r.size)}</small></span></a><p><span>Your account only<br />No administrator rights</span></p></div>}>
       <div className="scroll"><table><tbody>
         {[["Version", r.version], ["Released", day(r.date)], ["File", `SkillDeckSetup.exe, ${megabytes(r.size)}`], ["Works with", "64-bit Windows and Claude Code"], ["Tested on", "Windows 11"], ["Also needed", "Nothing. No WebView, no Visual C++ package, no Node.js or Rust"], ["Rights", "Your account only, no administrator"]].map(([k, v]) => <tr key={k}><th scope="row">{k}</th><td>{v}</td></tr>)}
       </tbody></table></div>

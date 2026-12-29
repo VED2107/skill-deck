@@ -2,6 +2,8 @@ import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import { Deck, GOAL } from "@/components/Deck";
 import { CodeMap, Constellation } from "@/components/Maps";
+import { Stays } from "@/components/Article";
+import { Light } from "@/components/Light";
 import { Ranking, Rise, Shortcut } from "@/components/client";
 import { Dial } from "@/components/Dial";
 import { Scenes } from "@/components/Scenes";
@@ -12,6 +14,7 @@ import quick from "@/shots/quick.png";
 import select from "@/shots/select.png";
 import applied from "@/shots/applied.png";
 import collections from "@/shots/collections.png";
+import measured from "@/data/measured.json";
 import bar from "@/shots/bar.png";
 import sessionA from "@/shots/session-a.png";
 import sessionB from "@/shots/session-b.png";
@@ -26,6 +29,8 @@ const MOVES: [string, string, string, StaticImageData, string][] = [
   ["Select.", "Tick what you want", "Read what a skill does, where it comes from and how many tokens it costs before you choose it. Keep a good combination as a preset.", select, "One skill selected, with its description, source and token cost on the right"],
   ["Apply.", "Watch it land", "Claude gets your choice at its next step if it is working, or with your next prompt. Each skill then moves from Queued to Delivered to Loaded, so you know it was really read.", applied, "Four applied skills, each marked Queued"],
 ];
+// The cards behind the window, from the farthest to the nearest.
+const CARDS = ["release-notes", "auth-review", "api-errors", "write-first-test", "review-the-diff", "postgres-basics", "motion-tokens", "cinematic-hero", "type-director"];
 // The panes of the window, cut from one screenshot: title and search, sidebar, list, details, bottom bar.
 const PANES = ["inset(0 0 87% 0 round 10px 10px 0 0)", "inset(5.4% 80.4% 14.2% 0)", "inset(12.9% 27% 14.2% 19.6%)", "inset(5.4% 0 14.2% 73%)", "inset(85.8% 0 0 0 round 0 0 10px 10px)"];
 const WHERE: [string, string][] = [
@@ -45,28 +50,30 @@ export default async function Home() {
       <Rise />
       <Scenes />
 
-      <section className="relative overflow-clip pt-32 md:pt-36">
-        <div className="wrap relative z-10 grid items-end gap-x-12 gap-y-8 lg:grid-cols-[1.35fr_1fr]">
-          <h1 className="hero-rise">Every skill.<br />One shortcut.</h1>
-          <div className="hero-rise pb-2" style={{ "--i": 1 } as React.CSSProperties}>
-            <p className="lede max-w-[36ch] text-soft">Skill Deck is a Windows app that finds every Claude Code skill you have, and puts the right ones into the session you are working in.</p>
+      <section className="hero">
+        <div className="hero-pin">
+          <h1 className="hero-title"><span>Every skill.</span><span>One shortcut.</span></h1>
+          <div className="hero-copy">
+            <p className="lede max-w-[34ch] text-soft">Skill Deck is a Windows app that finds every Claude Code skill you have, and puts the right ones into the session you are working in.</p>
             <div className="mt-7 flex flex-wrap items-center gap-x-8 gap-y-4"><a href={DOWNLOAD} className="btn ml-2">Download for Windows</a><a href="#how" className="link min-h-11 content-center">See how it works</a></div>
+            <div className="mt-9"><Shortcut /></div>
           </div>
+          <div className="lean hero-back" aria-hidden="true" />
+          <div className="pile"><div className="pile-x"><div className="pile-y">
+            {CARDS.map((n, i) => <i key={n} aria-hidden="true" className="font-display" style={{ "--n": CARDS.length - i } as React.CSSProperties}><span>/{n}</span></i>)}
+            <Image src={recommend} alt="Skill Deck with the text “Build a cinematic portfolio with advanced interactions” and a ranked list of matching skills" priority sizes="(max-width: 767px) 94vw, 1180px" className="shot" />
+          </div></div></div>
+          <Light />
         </div>
-        <div className="hero-stage relative mt-12 md:mt-16">
-          <div className="hero-slab absolute inset-0" aria-hidden="true"><div className="hero-card lean inset-y-[-6%] left-[24%] right-[-60%] bg-orange" /></div>
-          <div className="wrap relative"><div className="hero-window mx-auto max-w-[67.5rem]"><Image src={recommend} alt="Skill Deck with the text “Build a cinematic portfolio with advanced interactions” and a ranked list of matching skills" priority sizes="(max-width: 1100px) 94vw, 1180px" className="shot window hero-rise" style={{ "--i": 2 } as React.CSSProperties} /><span className="glint" aria-hidden="true"><i /></span></div></div>
-          <div className="hero-sweep" aria-hidden="true"><i /><i /></div>
-        </div>
-        <div className="wrap flex flex-wrap items-center justify-between gap-6 pt-20 pb-12"><Shortcut /><p className="text-[0.9375rem] text-soft">Version {now.version}, free and open source. Screenshots show a sample library.</p></div>
       </section>
+      <p className="wrap pt-8 pb-14 text-[0.9375rem] text-soft">Version {now.version}, free and open source. Screenshots show a sample library.</p>
 
       <Sort />
 
-      <section id="try" className="wrap py-24 md:py-32">
-        <div className="grid items-end gap-6 md:grid-cols-[1.2fr_1fr]"><h2 data-rise>Go on, use it.</h2><p data-rise className="lede text-soft" style={{ "--i": 1 } as React.CSSProperties}>A working copy of the interface with 65 made-up skills. Tick a few and press Apply to read exactly what Claude would be told. It runs in this page and touches nothing on your PC.</p></div>
-        <div data-rise className="window mt-10 h-[44rem] max-h-[88svh]"><Deck initial={GOAL} /></div>
-      </section>
+      <section id="try" className="overflow-clip py-24 md:py-36"><div className="wrap">
+        <div className="grid items-end gap-6 md:grid-cols-[1.5fr_1fr]"><h2 data-rise className="giant">Go on,<br />use it.</h2><p data-rise className="lede text-soft" style={{ "--i": 1 } as React.CSSProperties}>A working copy of the interface with 65 made-up skills. Tick a few and press Apply to read exactly what Claude would be told. It runs in this page and touches nothing on your PC.</p></div>
+        <div className="relative mt-14"><div className="lean try-card" aria-hidden="true" /><div className="window relative h-[44rem] max-h-[88svh]"><Deck initial={GOAL} /></div></div>
+      </div></section>
 
       <section id="how" className="light">
         <h2 data-rise className="wrap max-w-[18ch] pt-24 pb-14 md:pt-32 lg:mx-0">From a thought to a loaded skill</h2>
@@ -80,18 +87,10 @@ export default async function Home() {
         </div></div>
       </section>
 
-      <section className="bg-stone text-ink">
-        <div className="wrap grid gap-14 py-24 md:py-32 lg:grid-cols-[1fr_1.15fr] lg:gap-20">
-          <div className="lg:sticky lg:top-16 lg:self-start">
-            <h2 data-rise>It shows its reasons.</h2>
-            <div data-rise className="mt-6 grid max-w-[46ch] gap-4 text-ink-soft" style={{ "--i": 1 } as React.CSSProperties}>
-              <p className="lede text-ink">There is no AI behind the suggestions. Skill Deck compares your words with each skill’s name and description, on your PC.</p>
-              <p>A word that few skills use counts for more than one they all share. A word in the skill’s name counts two and a half times. What your project is built with, such as React or Postgres, adds a little.</p>
-              <p>The limit is honest too: it matches words, not meaning. If a skill is badly described, search for its name.</p>
-            </div>
-          </div>
-          <div className="light-field" data-rise><Ranking /></div>
-        </div>
+      <section className="overflow-clip bg-stone py-24 text-ink md:py-36">
+        <div className="wrap grid items-end gap-6 md:grid-cols-[1.5fr_1fr]"><h2 data-rise className="giant">It shows<br />its reasons.</h2><p data-rise className="lede text-ink-soft" style={{ "--i": 1 } as React.CSSProperties}>No AI behind the suggestions. Skill Deck compares your words with each skill’s name and description, on your PC. Change the sentence and watch.</p></div>
+        <Ranking />
+        <div className="wrap mt-14 grid gap-x-14 gap-y-4 text-ink-soft md:grid-cols-3"><p><b className="text-ink">Rare words weigh more.</b> A word that few skills use says more than one they all share.</p><p><b className="text-ink">Names weigh most.</b> A word in the skill’s name counts two and a half times. What your project is built with adds a little.</p><p><b className="text-ink">The limit is honest.</b> It matches words, not meaning. If a skill is badly described, search for its name.</p></div>
       </section>
 
       <section className="overflow-clip py-24 md:py-32">
@@ -122,34 +121,23 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="py-24 md:py-32">
-        <div className="wrap grid items-end gap-6 md:grid-cols-[1.2fr_1fr]"><h2 data-rise>See what you own</h2><p data-rise className="lede text-soft" style={{ "--i": 1 } as React.CSSProperties}>The constellation shows every skill as a point, grouped by kind. Press one to add it to the session in the middle.</p></div>
-        <div className="mt-6"><Constellation /></div>
+      <section className="relative pt-24 pb-24 md:pt-32 md:pb-32">
+        <div className="wrap pointer-events-none relative z-10 grid items-start gap-6 md:grid-cols-[1.5fr_1fr]"><h2 data-rise className="giant">See what<br />you own.</h2><p data-rise className="lede text-soft" style={{ "--i": 1 } as React.CSSProperties}>The constellation shows every skill as a point, grouped by kind. Press one to add it to the session in the middle.</p></div>
+        <div className="mt-6 lg:-mt-36"><Constellation /></div>
       </section>
 
-      <section className="bg-panel py-24 md:py-32">
-        <div className="wrap grid items-end gap-6 md:grid-cols-[1.2fr_1fr]"><h2 data-rise>Your code, as a place</h2><p data-rise className="lede text-soft" style={{ "--i": 1 } as React.CSSProperties}>Each point is a file, each cluster a folder, each line an import. In the app you mark a file or folder as the focus, and Claude starts there.</p></div>
-        <CodeMap />
+      <section className="relative overflow-clip bg-panel pt-24 pb-24 md:pt-32 md:pb-32">
+        <div className="wrap pointer-events-none relative z-10 grid items-start gap-6 md:grid-cols-[1.5fr_1fr]"><h2 data-rise className="giant">Your code,<br />as a place.</h2><p data-rise className="lede text-soft" style={{ "--i": 1 } as React.CSSProperties}>Each point is a file, each cluster a folder, each line an import. In the app you mark a file or folder as the focus, and Claude starts there.</p></div>
+        <div className="lg:-mt-28"><CodeMap /></div>
         <p className="wrap mt-2 max-w-[70ch] text-soft">Claude can ask the same map where something is defined and who imports it. The answer is paths and line numbers, never source text. Shown here: <a className="link" href="https://github.com/mui/base-ui">Base UI</a>, a public repository by MUI.</p>
       </section>
 
-      <section className="light">
-        <div className="wrap grid gap-16 py-24 md:py-32 lg:grid-cols-2 lg:gap-24">
-          <div>
-            <h2 data-rise>Your skills stay on your PC</h2>
-            <div data-rise className="mt-8 grid gap-6 text-ink-soft" style={{ "--i": 1 } as React.CSSProperties}>
-              <p><b className="text-ink">Stays local.</b> Finding, searching and ranking skills, the code map, favorites, presets and history. No account, no analytics, no crash reports.</p>
-              <p><b className="text-ink">Goes to Claude.</b> The names of the skills you apply, or the file path when Claude has to read it, and any files you mark as the focus. Claude Code sends them as part of your own session.</p>
-              <p><b className="text-ink">Goes to GitHub.</b> Once a day, a request for the newest version number. It says nothing about you, and Settings can turn it off.</p>
-              <p><Link href="/privacy" className="link text-ink">Read the privacy page</Link></p>
-            </div>
-          </div>
-          <div data-rise style={{ "--i": 2 } as React.CSSProperties}>
-            <h3>Measured, not promised</h3>
-            <table className="mt-5 w-full text-left"><tbody>{(await import("@/data/measured.json")).default.rows.map(([k, v]) => <tr key={k} className="odd:bg-stone"><th scope="row" className="py-3.5 pl-4 pr-4 font-normal text-ink-soft">{k}</th><td className="py-3.5 pr-4 text-right font-display text-xl font-bold tabular-nums">{v}</td></tr>)}</tbody></table>
-            <p className="mt-4 text-[0.9375rem] text-ink-soft">One laptop: Core i5-10300H, 16 GB of memory, Windows 11, about 1,000 installed skills. Skill Deck does not make Claude itself faster.</p>
-          </div>
-        </div>
+      <section className="light overflow-clip py-24 md:py-36">
+        <div className="wrap grid items-end gap-6 md:grid-cols-[1.5fr_1fr]"><h2 data-rise className="giant">Your skills stay home.</h2><p data-rise className="lede text-ink-soft" style={{ "--i": 1 } as React.CSSProperties}>Two things leave your PC, and both are small. <Link href="/privacy" className="link text-ink">The privacy page has every detail.</Link></p></div>
+        <Stays />
+        <h3 className="wrap pt-24 md:pt-32">Measured, not promised</h3>
+        <dl className="numbers">{measured.rows.map(([k, v], i) => <div key={k} data-rise style={{ "--i": i } as React.CSSProperties}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        <p className="wrap max-w-[64rem]! ml-0! mt-8 text-[0.9375rem] text-ink-soft">One laptop: Core i5-10300H, 16 GB of memory, Windows 11, about 1,000 installed skills. Skill Deck does not make Claude itself faster.</p>
       </section>
 
       <section id="download" className="cards-get relative overflow-clip py-24 md:py-32">
@@ -163,13 +151,14 @@ export default async function Home() {
       </section>
 
       <section className="light">
-        <div className="wrap grid gap-10 py-24 md:py-32 lg:grid-cols-[1fr_1.4fr] lg:gap-20">
-          <h2 data-rise>Why I built it</h2>
-          <div data-rise className="grid max-w-[60ch] gap-5 text-[1.1875rem]" style={{ "--i": 1 } as React.CSSProperties}>
-            <p>I build software with Claude Code, and I collect skills for it: design, motion, databases, security. The folder kept growing until I could no longer remember what was in it, or what anything was called.</p>
-            <p>I wanted a window that knows what I have, opens over whatever I am doing, and hands the right few to the session in front of me. So I wrote one in Rust, for my own desk first.</p>
-            <p>It is open source now. If it is missing something you need, <a className="link" href={`${REPO}/issues`}>tell me</a> or <a className="link" href={`${REPO}/blob/main/CONTRIBUTING.md`}>send a change</a>.</p>
-            <p className="text-ink-soft"><a className="link" href="https://ved.snowbros.me">Ved Chauhan</a>, <a className="link" href="https://snowbros.me">Snowbros</a>. <a className="link" href="https://github.com/VED2107">github.com/VED2107</a></p>
+        <div className="wrap py-24 md:py-40">
+          <p data-rise className="story font-display">I collect skills for Claude Code. The folder kept growing until I could no longer remember what was in it.</p>
+          <div className="mt-14 grid gap-8 md:grid-cols-[1fr_1.4fr] md:gap-20">
+            <p data-rise className="self-end font-semibold"><a className="link" href="https://ved.snowbros.me">Ved Chauhan</a><br /><a className="link" href="https://snowbros.me">Snowbros</a><br /><a className="link" href="https://github.com/VED2107">github.com/VED2107</a></p>
+            <div data-rise className="grid max-w-[58ch] gap-5 text-[1.1875rem]" style={{ "--i": 1 } as React.CSSProperties}>
+              <p>I wanted a window that knows what I have, opens over whatever I am doing, and hands the right few to the session in front of me. So I wrote one in Rust, for my own desk first.</p>
+              <p>It is open source now. If it is missing something you need, <a className="link" href={`${REPO}/issues`}>tell me</a> or <a className="link" href={`${REPO}/blob/main/CONTRIBUTING.md`}>send a change</a>.</p>
+            </div>
           </div>
         </div>
       </section>

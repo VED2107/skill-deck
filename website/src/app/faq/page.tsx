@@ -17,5 +17,5 @@ const QA: [string, React.ReactNode][] = [
   ["Why does Windows warn me?", <>The installer is not code signed yet. <Link href="/download">See how to check the file.</Link></>],
 ];
 export default function Page() {
-  return <Article title="Questions, answered" lede="The short version of everything else on this site.">{QA.map(([q, a]) => <section key={q}><h2 className="text-[1.375rem]! mt-10!">{q}</h2><p>{a}</p></section>)}</Article>;
+  return <Article path="/faq" title="Good questions." lede="The short version of everything else on this site."><div className="faq">{QA.map(([q, a], i) => <details key={q} open={i === 0}><summary><h2>{q}</h2></summary><p>{a}</p></details>)}</div></Article>;
 }
