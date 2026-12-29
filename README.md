@@ -4,7 +4,7 @@
 <p align="center"><a href="https://github.com/VED2107/skill-deck/actions/workflows/ci.yml"><img src="https://github.com/VED2107/skill-deck/actions/workflows/ci.yml/badge.svg" alt="Checks"></a> <a href="https://github.com/VED2107/skill-deck/releases/latest"><img src="https://img.shields.io/github/v/release/VED2107/skill-deck" alt="Newest version"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/VED2107/skill-deck" alt="MIT licence"></a></p>
 <p align="center"><a href="https://skilldeck.snowbros.me"><b>Website and demo</b></a> · <a href="https://github.com/VED2107/skill-deck/releases/latest/download/SkillDeckSetup.exe"><b>Download for Windows</b></a> · <a href="https://skilldeck.snowbros.me/docs">Documentation</a></p>
 
-![Skill Deck suggesting skills for "Build a cinematic portfolio with advanced interactions"](website/src/shots/recommend.png)
+![Skill Deck: describe the work, tick the skills that fit, apply them, change model and effort](docs/images/demo.gif)
 
 Claude Code skills pile up: your own, those from plugins, whole collections. Installed is not the same as remembered. Skill Deck is a native Windows app that finds all of them, suggests the ones that fit what you are about to do, and hands your choice to the Claude Code session you are working in.
 
@@ -33,6 +33,18 @@ No account, no analytics. Skills, prompts and code are not sent anywhere by the 
 ## How it works
 
 The app is Rust with [GPUI](https://gpui.rs). A small Claude Code plugin in [`bridge/`](bridge) runs inside each session. They talk through files in `%LOCALAPPDATA%\SkillDeck`: the app writes a selection, and the plugin adds it to Claude's context with Claude Code's own hooks. Nothing is typed into the terminal, and skill files are read but never run.
+
+## Questions people ask
+
+**How do I see all my Claude Code skills in one place?** Install Skill Deck and press Ctrl+Shift+K. It lists personal, project and plugin skills, and skills inside nested collections that Claude Code does not load by itself.
+
+**How do I use a skill in a session that is already running?** Tick it and press Apply. Claude gets it at its next step; there is no restart.
+
+**Does it work with the Claude Code plugins I have?** Yes. It reads what is installed and changes none of it.
+
+**Mac or Linux?** Not yet. [Say so](https://github.com/VED2107/skill-deck/discussions) if you want it.
+
+If Skill Deck saves you time, a star helps other people find it.
 
 ## Take part
 
