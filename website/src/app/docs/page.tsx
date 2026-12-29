@@ -31,7 +31,7 @@ export default function Page() {
       <Shot src={presets} alt="The Presets view with three saved combinations" />
       <h2>Codebase</h2>
       <p>The map shows the project Claude is working in. Drag to turn it, scroll to zoom, press a file to see what it defines and who uses it. Mark a file or folder as the focus and press Apply, and Claude is told to start there. Files Claude has used are amber.</p>
-      <p>Claude has the same map as a tool named <code>codebase_map</code>. It answers with paths, definitions, line numbers and imports. It reads about 25 file types and skips what Git ignores. The first reading of a very large repository can take a minute; later ones take well under a second.</p>
+      <p>Claude has the same map as a tool named <code>codebase_map</code>. It answers with paths, definitions, line numbers and imports. It shows every file except what Git ignores and generated folders such as <code>node_modules</code>. It opens about 25 types of source file; documents, images and settings are listed by name and size. The first reading of a very large repository can take a minute; later ones take well under a second.</p>
       <h2>Model</h2>
       <p>The button beside the session lists the models your Claude Code offers. The change takes effect at Claude’s next step. As in Claude Code’s own <code>/config</code>, it also becomes the default for new sessions.</p>
       <h2>Effort</h2>
