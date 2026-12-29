@@ -599,9 +599,11 @@ impl Deck {
     /// Nothing typed and nothing in this folder to go on: offer the presets instead of an empty list.
     fn blank(&self) -> bool { self.view == View::ForYou && self.rows.is_empty() && self.text.is_empty() && self.tags.is_empty() && !self.ready_only }
     fn start(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let (title, hint) = if self.skills.is_empty() { ("No skills found yet", "Add a plugin in Claude Code, or put a skill folder in .claude\\skills in your user folder. It appears here by itself.") }
+            else { ("What are you building?", "Describe it above to see the best skills, or start from a preset.") };
         div().flex_1().min_h_0().flex().flex_col()
-            .child(div().px(px(24.)).pt(px(20.)).pb(px(4.)).flex().flex_col().gap(px(2.)).child(div().font_family(*DISPLAY).font_weight(FontWeight::SEMIBOLD).text_size(px(20.)).child("What are you building?"))
-                .child(div().text_size(px(13.)).text_color(rgb(MUTED)).child("Describe it above to see the best skills, or start from a preset.")))
+            .child(div().px(px(24.)).pt(px(20.)).pb(px(4.)).flex().flex_col().gap(px(2.)).child(div().font_family(*DISPLAY).font_weight(FontWeight::SEMIBOLD).text_size(px(20.)).child(title))
+                .child(div().text_size(px(13.)).text_color(rgb(MUTED)).child(hint)))
             .child(self.presets(cx))
     }
 

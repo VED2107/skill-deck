@@ -147,7 +147,7 @@ export default async function Home() {
           <a data-card href={DOWNLOAD}><span>Download <small>for Windows, {megabytes(now.size)}</small></span></a>
           <p data-card><span>Your account only<br />No administrator rights</span></p>
         </div>
-        <div className="wrap mt-14 flex flex-wrap items-start justify-between gap-x-14 gap-y-4"><p className="max-w-[58ch] text-soft">Needs 64-bit Windows and Claude Code. Tested on Windows 11. This is a beta, and it is not code signed yet, so Windows will say the publisher is unknown.</p><Link href="/download" className="link min-h-11 content-center">Checksum and steps</Link></div>
+        <div className="wrap mt-14 flex flex-wrap items-start justify-between gap-x-14 gap-y-4"><p className="max-w-[58ch] text-soft">Needs 64-bit Windows and Claude Code. Tested on Windows 11. The installer is not code signed yet, so Windows will say the publisher is unknown.</p><Link href="/download" className="link min-h-11 content-center">Checksum and steps</Link></div>
       </section>
 
       <section className="light">
