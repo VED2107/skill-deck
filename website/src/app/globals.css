@@ -191,5 +191,5 @@ dialog.over::backdrop { background: rgb(10 9 8 / 0.72); }
 @media (prefers-reduced-motion: no-preference) {
   .hero-title span { animation: enter 1100ms var(--out) both; } .hero-title span + span { animation-delay: 90ms; } @keyframes enter { from { transform: translateX(-14vw) skewX(-14deg); } }
   .hero-copy { animation: rise 1000ms 200ms var(--out) backwards; }
-  .pile-y > i { animation: file 800ms calc(1000ms - var(--n) * 52ms) var(--out) backwards; } .pile-y > .shot { animation: file 1000ms 1000ms var(--out) backwards; } @keyframes file { from { translate: 0 55%; opacity: 0; } }
+  .pile-y > i { animation: file 800ms calc(150ms + var(--n) * 60ms) var(--out) backwards; } .pile-y > .shot { animation: front 1100ms var(--out) backwards; } @keyframes front { from { translate: 0 22%; } } @keyframes file { from { translate: 0 55%; opacity: 0; } }
 }
