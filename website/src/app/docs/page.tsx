@@ -8,10 +8,10 @@ import settings from "@/shots/settings.png";
 
 const Shot = ({ src, alt }: { src: StaticImageData; alt: string }) => <Image src={src} alt={alt} sizes="(max-width: 800px) 92vw, 760px" className="shot my-6" />;
 export const metadata: Metadata = { title: "Documentation", description: "How to use Skill Deck: search, presets, scopes, sessions, models, effort, the codebase map and every keyboard shortcut.", alternates: { canonical: "/docs" } };
-const KEYS = [["Ctrl+Shift+K", "Open the quick deck, from any program"], ["Up, Down, Page Up, Page Down", "Move through the list"], ["Enter", "Select or remove the highlighted skill"], ["Ctrl+Enter", "Apply the selection"], ["Ctrl+Backspace", "Clear the selection"], ["Ctrl+Tab", "Next session"], ["Ctrl+J", "Next scope"], ["Ctrl+D", "Add to favorites"], ["Ctrl+S", "Save the selection as a preset"], ["Ctrl+E", "Quick deck or full deck"], ["Ctrl+M", "Constellation"], ["Ctrl+G", "Codebase"], ["Ctrl+,", "Settings"], ["Tab, Shift+Tab", "Move between controls"], ["Esc", "Clear the search, then close"]];
+const KEYS = [["Ctrl+Shift+K", "Open the quick deck, from any program"], ["Up, Down, Page Up, Page Down", "Move through the list"], ["Enter", "Select or remove the highlighted skill"], ["Ctrl+Enter", "Apply the selection"], ["Ctrl+Backspace", "Clear the selection"], ["Ctrl+Tab", "Next session"], ["Ctrl+J", "Next scope"], ["Ctrl+D", "Add to favorites"], ["Ctrl+S", "Save the selection as a preset"], ["Ctrl+E", "Quick deck or full deck"], ["Ctrl+M", "Constellation"], ["Ctrl+G", "Codebase"], ["Ctrl+Comma", "Settings"], ["Tab, Shift+Tab", "Move between controls"], ["Esc", "Clear the search, then close"]];
 export default function Page() {
   return (
-    <Article title="Documentation" lede="What each part does. New here? Install it first, then come back.">
+    <Article path="/docs" title="Learn the deck." lede="Search, apply, model, effort, code map and every key." art={<div className="art-keys" aria-hidden="true">{["Ctrl", "Shift", "K"].map((k) => <kbd key={k}><span>{k}</span></kbd>)}</div>}>
       <p>Setting up is on its own page: <Link href="/install">Install, update and remove</Link>.</p>
       <h2>Find skills</h2>
       <p>Type a name, or describe the work. For a word or two, exact matches come first. For a sentence, suggestions come first, each with the words that matched.</p>
@@ -38,7 +38,7 @@ export default function Page() {
       <p>Next to the model, this sets how hard Claude thinks: low, medium, high, extra high or max. It counts for this session only, from Claude’s next step, and leaves your Claude Code settings alone. More effort takes longer and uses more of your plan. If you later use <code>/effort</code> in Claude Code, that choice wins. Subagents keep their own effort, and a model without effort levels shows no button.</p>
       <Shot src={effort} alt="The effort levels low, medium, high, extra high and max above the bottom bar" />
       <h2>Keyboard</h2>
-      <div className="scroll"><table><tbody>{KEYS.map(([k, v]) => <tr key={k}><th scope="row">{k}</th><td>{v}</td></tr>)}</tbody></table></div>
+      <div className="scroll"><table><tbody>{KEYS.map(([k, v]) => <tr key={k}><th scope="row"><span className="keys">{k.split(", ").map((x) => <span key={x}>{x.split("+").map((y) => <kbd key={y}>{y}</kbd>)}</span>)}</span></th><td>{v}</td></tr>)}</tbody></table></div>
       <h2>Settings</h2>
       <Shot src={settings} alt="Settings: shortcut, start when you sign in, reduce motion, look for new versions, bridge and files" />
       <h2>Known limits</h2>

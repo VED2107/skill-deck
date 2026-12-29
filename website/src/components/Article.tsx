@@ -1,9 +1,27 @@
-/** Shared layout of the reading pages: a dark title band, then text on paper. */
-export function Article({ title, lede, children }: { title: string; lede: string; children: React.ReactNode }) {
+import Link from "next/link";
+
+const NEXT: Record<string, [string, string]> = { "/download": ["/install", "Install it"], "/install": ["/docs", "Learn the deck"], "/docs": ["/changelog", "See what changed"], "/changelog": ["/download", "Get the newest"], "/privacy": ["/faq", "More questions"], "/faq": ["/support", "Ask a person"], "/support": ["/case-study", "Read the case study"], "/case-study": ["/", "Meet Skill Deck"] };
+
+/** The other pages: one oversized title with its own picture made of leaning cards, then text on paper, then a card that leads on. */
+export function Article({ path, title, lede, art, wide, children }: { path: string; title: string; lede: string; art?: React.ReactNode; wide?: React.ReactNode; children: React.ReactNode }) {
+  const [href, label] = NEXT[path];
   return (
     <>
-      <div className="relative overflow-clip"><div className="lean inset-y-[-10%] left-[72%] right-[-20%] hidden bg-orange md:block" aria-hidden="true" /><div className="wrap relative pt-36 pb-16"><h1 className="max-w-[14ch] text-[clamp(2.4rem,5.6vw,4.6rem)]!">{title}</h1><p className="lede mt-5 max-w-[46ch] text-soft">{lede}</p></div></div>
-      <div className="light"><div className="wrap pt-6 pb-24"><div className="prose">{children}</div></div></div>
+      <div className="page-top"><div className="wrap relative z-10"><h1 className="page-title hero-rise">{title}</h1><p className="lede hero-rise mt-6 max-w-[40ch] text-soft" style={{ "--i": 1 } as React.CSSProperties}>{lede}</p></div>{art && <div className="page-art">{art}</div>}</div>
+      {wide}
+      <div className="light"><div className="wrap pt-10 pb-28"><div className="prose">{children}</div></div></div>
+      <Link href={href} className="onward font-display"><span>{label}</span></Link>
     </>
+  );
+}
+
+/** What stays and what leaves, drawn as cards: nearly everything stays. */
+export function Stays() {
+  return (
+    <div className="stays">
+      <div data-rise><h3>Stays on your PC</h3><p>Finding, searching and ranking skills. The code map. Favorites, presets and history. No account, no analytics, no crash reports.</p></div>
+      <div data-rise style={{ "--i": 1 } as React.CSSProperties}><h3>Goes to Claude</h3><p>The skills you apply, by name or file path, and the files you mark as the focus. Claude Code sends them as part of your own session.</p></div>
+      <div data-rise style={{ "--i": 2 } as React.CSSProperties}><h3>Goes to GitHub</h3><p>Once a day, a request for the newest version number. Settings can turn it off.</p></div>
+    </div>
   );
 }

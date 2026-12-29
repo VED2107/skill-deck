@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { SKILLS, recommend, short, type Label } from "@/lib/deck";
+import { SKILLS, recommend, short } from "@/lib/deck";
 import { Deck, GOAL } from "./Deck";
 
 /** Adds entrances to anything marked data-rise, once, when it comes into view. */
@@ -36,7 +36,6 @@ export function Shortcut() {
   );
 }
 
-const TONE: Record<Label, string> = { Essential: "bg-orange", Recommended: "bg-ink", Optional: "bg-ink-soft/60", Redundant: "bg-ink-soft/40" };
 const TRY = [GOAL, "Fix a slow Postgres query", "Review my code for security problems"];
 /** Live ranking with its arithmetic shown. */
 export function Ranking() {
@@ -44,21 +43,15 @@ export function Ranking() {
   const advice = useMemo(() => [...recommend(goal)].slice(0, 7), [goal]);
   const top = advice[0]?.[1].score ?? 1;
   return (
-    <div>
-      <label className="block text-ink-soft" htmlFor="goal">What are you building?</label>
-      <input id="goal" value={goal} onChange={(e) => setGoal(e.target.value)} autoComplete="off" className="mt-2 w-full rounded-lg bg-stone px-4 py-4 font-display text-[clamp(1.05rem,1.9vw,1.6rem)] font-semibold tracking-tight outline-offset-2" />
-      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1">{TRY.map((t) => <button key={t} type="button" onClick={() => setGoal(t)} aria-pressed={goal === t} className="link min-h-9 cursor-pointer text-left text-[0.9375rem] text-ink-soft aria-pressed:text-ink aria-pressed:no-underline">{t}</button>)}</div>
-      <ol className="mt-8 grid gap-1" aria-live="polite">
-        {advice.length ? advice.map(([id, a]) => {
+    <div className="rank">
+      <label htmlFor="goal">What are you building?</label>
+      <input id="goal" value={goal} onChange={(e) => setGoal(e.target.value)} autoComplete="off" spellCheck={false} className="font-display" />
+      <div className="rank-try">{TRY.map((t) => <button key={t} type="button" onClick={() => setGoal(t)} aria-pressed={goal === t} className="link">{t}</button>)}</div>
+      <ol aria-live="polite">
+        {advice.length ? advice.slice(0, 6).map(([id, a]) => {
           const s = SKILLS.find((x) => x.id === id)!;
-          return (
-            <li key={id} className="relative grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 py-3">
-              <span className="truncate text-lg font-semibold">{short(s.name)}</span><span className="text-[0.9375rem] text-ink-soft">{a.label}</span>
-              <span className="col-span-2 mt-1.5 flex h-2 w-full origin-left gap-0.5" aria-hidden="true">{a.hits.map(([w, v]) => <i key={w} className={`h-full rounded-[2px] ${TONE[a.label]}`} style={{ width: `${(v / top) * 100}%`, transform: "skewX(-30deg)", transition: "width 420ms var(--out)" }} />)}</span>
-              <span className="col-span-2 mt-1.5 text-[0.9375rem] text-ink-soft">{a.hits.map(([w, v]) => `${w} ${v.toFixed(1)}`).join(", ")}</span>
-            </li>
-          );
-        }) : <li className="py-6 text-ink-soft">No skill in the sample library matches. Try naming the thing you are making.</li>}
+          return <li key={id} data-k={a.label} style={{ "--w": a.score / top } as React.CSSProperties}><i aria-hidden="true" /><b className="font-display">{short(s.name)}</b><span>{a.label}: {a.hits.map(([w, v]) => `${w} ${v.toFixed(1)}`).join(", ")}</span></li>;
+        }) : <li className="none">No skill in the sample library matches. Try naming the thing you are making.</li>}
       </ol>
     </div>
   );

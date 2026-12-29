@@ -46,7 +46,7 @@ export function Constellation() {
   const s = SKILLS[on], has = picked.includes(on);
   return (
     <div>
-      <canvas ref={ref} role="img" aria-label={`Map of ${SKILLS.length} sample skills grouped by kind, with lines from the session to the ${picked.length} selected ones`} className="block h-[62svh] min-h-96 w-full cursor-pointer touch-pan-y"
+      <canvas ref={ref} role="img" aria-label={`Map of ${SKILLS.length} sample skills grouped by kind, with lines from the session to the ${picked.length} selected ones`} className="block h-[80svh] min-h-96 w-full cursor-pointer touch-pan-y"
         onPointerMove={(e) => { const i = at(e); if (e.pointerType === "mouse" && i >= 0 && i !== on) setOn(i); }} onClick={(e) => { const i = at(e as unknown as React.PointerEvent); if (i >= 0) { setOn(i); toggle(i); } }} />
       <div className="wrap grid items-start gap-x-10 gap-y-3 md:grid-cols-[1fr_1.4fr_auto]">
         <p className="font-display text-2xl font-bold tracking-tight">{short(s.name)}</p>
@@ -92,7 +92,7 @@ export function CodeMap() {
   const uses = data && on >= 0 ? data.links.reduce((t, x, i) => { if (x === on) t[i % 2]++; return t; }, [0, 0]) : [0, 0];
   return (
     <div ref={box}>
-      <canvas ref={ref} role="img" aria-label="Rotating 3D map of the Base UI repository: files as points, folders as clusters, imports as lines" className="block h-[72svh] min-h-104 w-full cursor-grab touch-pan-y active:cursor-grabbing"
+      <canvas ref={ref} role="img" aria-label="Rotating 3D map of the Base UI repository: files as points, folders as clusters, imports as lines" className="block h-[88svh] min-h-104 w-full cursor-grab touch-pan-y active:cursor-grabbing"
         onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); Object.assign(v.current, { drag: true, px: e.clientX, py: e.clientY, vy: 0 }); find(e); }}
         onPointerMove={(e) => { const s = v.current; if (!s.drag) return; s.vy = (e.clientX - s.px) * 0.005; s.yaw += s.vy; s.pitch = Math.max(-1.3, Math.min(1.3, s.pitch - (e.clientY - s.py) * 0.005)); s.px = e.clientX; s.py = e.clientY; redraw(); }}
         onPointerUp={() => { v.current.drag = false; }} onPointerCancel={() => { v.current.drag = false; }} />

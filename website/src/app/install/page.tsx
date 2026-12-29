@@ -5,7 +5,7 @@ import { Article } from "@/components/Article";
 export const metadata: Metadata = { title: "Install, update and remove", description: "How to install Skill Deck on Windows, keep it up to date, and remove it completely.", alternates: { canonical: "/install" } };
 export default function Page() {
   return (
-    <Article title="Install, update, remove" lede="Under a minute, without administrator rights.">
+    <Article path="/install" title="Under a minute." lede="How to install, update and remove Skill Deck. No administrator rights at any point." art={<div className="art-steps">{["Run it", "Say OK", "Start Claude Code", "Ctrl Shift K"].map((t) => <p key={t}><span>{t}</span></p>)}</div>}>
       <h2>Install</h2>
       <ol>
         <li>Have Claude Code installed. If it is missing, the setup says so and changes nothing.</li>

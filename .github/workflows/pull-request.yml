@@ -1,6 +1,6 @@
 name: Pull request
 on:
-  pull_request_target: # reads titles and file names only; never checks out or runs the proposed code
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 permissions:
   contents: read
@@ -14,6 +14,7 @@ jobs:
       - uses: amannn/action-semantic-pull-request@b0fd9c20aede61f407aa35cbbc880859a51ceac5 # v6.1.5
         env: { GITHUB_TOKEN: "${{ github.token }}" }
   label:
+    if: github.event.pull_request.head.repo.full_name == github.repository # pull requests from forks get a read-only token
     runs-on: ubuntu-latest
     permissions: { contents: read, pull-requests: write, issues: write }
     steps:
