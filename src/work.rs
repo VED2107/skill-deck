@@ -366,5 +366,5 @@ mod tests {
         for (what, bad) in [("src/x.ts", "../../secret"), ("src/x.ts", "C:/secret"), ("opus[1m]", "--dangerously-skip-permissions"), ("\"worktree\"", "\"command\""), ("a:b", "a & calc.exe")] { assert!(import(&t.replace(what, bad)).is_err(), "{bad}"); }
         assert_eq!(import(&t.replace("\"sessions\": 3", "\"sessions\": 900")).unwrap().1.sessions, MOST);
     }
-    #[test] fn ids_are_uuids() { let (a, b) = (uuid(), uuid()); assert!(a != b && a.len() == 36 && a.as_bytes()[14] == b'4' && b"89ab".contains(&a.as_bytes()[19]), "{a}"); }
+    #[test] fn ids_are_uuids() { let (a, b) = (uuid(), uuid()); assert!(a != b && a.len() == 36 && a.as_bytes()[14] == b'4' && b"89ab".contains(&a.as_bytes()[19])); }
 }
