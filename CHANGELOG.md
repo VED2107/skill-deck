@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.0.0](https://github.com/VED2107/skill-deck/compare/v1.0.0...v2.0.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* sessions that are open during the update have to be restarted to connect.
+
+### Features
+
+* Skill Deck 2.0, see and steer every Claude Code session ([#17](https://github.com/VED2107/skill-deck/issues/17)) ([092973a](https://github.com/VED2107/skill-deck/commit/092973a1cd02c30bc4f38b8bd028d59e11e4297b))
+
+
+### Bug Fixes
+
+* build website images ahead of time ([#14](https://github.com/VED2107/skill-deck/issues/14)) ([96c5eb3](https://github.com/VED2107/skill-deck/commit/96c5eb3259f3421f3940a586c9619bcdecf99ffb))
+
 ## 1.0.0 (2026-12-29)
 
 The first public version of Skill Deck: every Claude Code skill you have, behind one shortcut.
