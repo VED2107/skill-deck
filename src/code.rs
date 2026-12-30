@@ -370,6 +370,8 @@ impl Deck {
                     let wide = px(s.chars().count() as f32 * big * 0.58);
                     let area = Bounds::new(at, size(wide, px(big + 5.)));
                     if !b.contains(&area.origin) || !b.contains(&area.bottom_right()) || taken.iter().any(|t| t.intersects(&area)) { return; }
+                    // A veil under the name, so dots and lines do not run through the letters.
+                    window.paint_quad(gpui::fill(Bounds::new(at - point(px(3.), px(0.)), size(px(s.chars().count() as f32 * big * 0.53 + 6.), px(big + 6.))), rgba((SHEET << 8) | 0xb8)).corner_radii(px(4.)));
                     taken.push(write(s, at, big, family, color, window, cx));
                 };
                 // Names, the most useful first: the file under the pointer, Claude's last steps, then folders, then files once there is room.

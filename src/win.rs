@@ -99,6 +99,25 @@ pub fn alive(pid: u32) -> bool {
 
 const RUN: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
 const NO_WINDOW: u32 = 0x0800_0000;
+/// The program a process was started from that a person would name: an editor or a terminal.
+pub fn host(pid: u32) -> &'static str {
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS};
+    const NAMES: [(&str, &str); 22] = [("code.exe", "VS Code"), ("code - insiders.exe", "VS Code Insiders"), ("cursor.exe", "Cursor"), ("windsurf.exe", "Windsurf"), ("antigravity.exe", "Antigravity"), ("vscodium.exe", "VSCodium"), ("kiro.exe", "Kiro"), ("trae.exe", "Trae"), ("zed.exe", "Zed"), ("idea64.exe", "IntelliJ IDEA"), ("pycharm64.exe", "PyCharm"), ("webstorm64.exe", "WebStorm"), ("rider64.exe", "Rider"), ("goland64.exe", "GoLand"), ("clion64.exe", "CLion"), ("rustrover64.exe", "RustRover"), ("phpstorm64.exe", "PhpStorm"), ("studio64.exe", "Android Studio"), ("claude desktop.exe", "Claude Desktop"), ("wezterm-gui.exe", "WezTerm"), ("alacritty.exe", "Alacritty"), ("windowsterminal.exe", "Windows Terminal")];
+    let mut all = std::collections::HashMap::new();
+    unsafe {
+        let s = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        let mut e: PROCESSENTRY32W = std::mem::zeroed();
+        e.dwSize = size_of::<PROCESSENTRY32W>() as u32;
+        let mut ok = Process32FirstW(s, &mut e);
+        while ok != 0 { let n = e.szExeFile.iter().position(|c| *c == 0).unwrap_or(260); all.insert(e.th32ProcessID, (e.th32ParentProcessID, String::from_utf16_lossy(&e.szExeFile[..n]).to_lowercase())); ok = Process32NextW(s, &mut e); }
+        CloseHandle(s);
+    }
+    let mut p = pid;
+    for _ in 0..12 { let Some((up, name)) = all.get(&p) else { break }; if let Some(n) = NAMES.iter().find(|n| n.0 == name) { return n.1; } p = *up; }
+    "another terminal"
+}
+/// A program that runs without a console window flashing up.
+pub fn hidden(program: &std::path::Path) -> Command { let mut c = Command::new(program); c.creation_flags(NO_WINDOW).stdin(std::process::Stdio::null()); c }
 fn reg(args: &[&str]) -> bool { Command::new("reg").args(args).creation_flags(NO_WINDOW).output().is_ok_and(|o| o.status.success()) }
 pub fn starts_at_sign_in() -> bool { reg(&["query", RUN, "/v", "SkillDeck"]) }
 pub fn set_start_at_sign_in(on: bool) -> bool {

@@ -31,22 +31,23 @@ pub static MONO: LazyLock<&str> = LazyLock::new(|| installed(&[("CascadiaMono.tt
 static ICONS: LazyLock<&str> = LazyLock::new(|| installed(&[("SegoeIcons.ttf", "Segoe Fluent Icons")], "Segoe MDL2 Assets"));
 const ROW: f32 = 54.;
 
-actions!(deck, [Up, Down, PageUp, PageDown, Toggle, Apply, Dismiss, Favorite, SavePreset, Expand, Map, Codebase, NextSession, NextScope, ClearPicks, FocusNext, FocusPrev, Preferences, Overview, Back, Ahead, Commands]);
+actions!(deck, [Up, Down, PageUp, PageDown, Toggle, Apply, Dismiss, Favorite, SavePreset, Expand, Map, Codebase, NextSession, NextScope, ClearPicks, FocusNext, FocusPrev, Preferences, Overview, Back, Ahead, Commands, Terminals, NextTab]);
 
 pub fn bind(cx: &mut App) {
     crate::input::bind(cx);
+    crate::term::bind(cx);
     let c = Some("Deck");
     cx.bind_keys([
         KeyBinding::new("up", Up, c), KeyBinding::new("down", Down, c), KeyBinding::new("pageup", PageUp, c), KeyBinding::new("pagedown", PageDown, c),
         KeyBinding::new("enter", Toggle, Some("TextInput")), KeyBinding::new("ctrl-enter", Apply, c), KeyBinding::new("escape", Dismiss, c), KeyBinding::new("ctrl-d", Favorite, c),
         KeyBinding::new("ctrl-s", SavePreset, c), KeyBinding::new("ctrl-e", Expand, c), KeyBinding::new("ctrl-m", Map, c), KeyBinding::new("ctrl-g", Codebase, c), KeyBinding::new("ctrl-tab", NextSession, c),
         KeyBinding::new("ctrl-j", NextScope, c), KeyBinding::new("ctrl-backspace", ClearPicks, c), KeyBinding::new("tab", FocusNext, c), KeyBinding::new("shift-tab", FocusPrev, c),
-        KeyBinding::new("ctrl-,", Preferences, c), KeyBinding::new("ctrl-1", Overview, c), KeyBinding::new("alt-left", Back, c), KeyBinding::new("alt-right", Ahead, c), KeyBinding::new("ctrl-k", Commands, c),
+        KeyBinding::new("ctrl-,", Preferences, c), KeyBinding::new("ctrl-1", Overview, c), KeyBinding::new("alt-left", Back, c), KeyBinding::new("alt-right", Ahead, c), KeyBinding::new("ctrl-k", Commands, c), KeyBinding::new("ctrl-shift-p", Commands, c), KeyBinding::new("ctrl-t", Terminals, c), KeyBinding::new("ctrl-shift-t", NextTab, c),
     ]);
 }
 
 #[derive(Clone, PartialEq, Debug)]
-pub enum View { Now, ForYou, Picked, Favorites, All, Category(&'static str), Presets, Map, Code, Settings }
+pub enum View { Now, Work, ForYou, Picked, Favorites, All, Category(&'static str), Presets, Map, Code, Settings }
 
 /// Where one selected skill stands in the chosen session. Only the bridge can move it past Queued.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -91,11 +92,14 @@ pub struct Deck {
     pub code: crate::code::Code,
     /// What the bridge wrote down about the chosen session.
     pub now: crate::now::Now,
+    pub work: crate::work::Work,
     /// What Claude is told about the skills that are not selected.
     pub show: Show,
     /// A newer version, when there is one, and whether it is being fetched.
     release: Option<crate::update::Release>,
     updating: bool,
+    /// Quit was pressed once although terminals run.
+    sure: bool,
     _poll: Task<()>,
 }
 
@@ -113,7 +117,7 @@ impl Deck {
             skills: core::cached(), rows: vec![], advice: HashMap::new(), picked: vec![], cursor: 0, view: View::ForYou, quick, sessions: core::sessions(win::alive), session: None,
             queued: vec![], delivered: None, defaults: core::load("defaults.json"), scope: Scope::Session, cfg: core::load("config.json"), stack: vec![], stack_of: PathBuf::new(),
             text: "".into(), tags: vec![], ready_only: false, show_sources: false, show_models: false, show_effort: false, input, focus: cx.focus_handle(), list: UniformListScrollHandle::new(), note: None, note_id: 0, naming: false, recording: false, autostart: false,
-            scanning: true, stars: Rc::new(vec![]), map_bounds: Rc::default(), hover: None, code: Default::default(), now: Default::default(), show: Show::default(), release: None, updating: false, _poll: Task::ready(()),
+            scanning: true, stars: Rc::new(vec![]), map_bounds: Rc::default(), hover: None, code: Default::default(), now: Default::default(), work: Default::default(), show: Show::default(), release: None, updating: false, sure: false, _poll: Task::ready(()),
         };
         let first = session.or_else(|| deck.sessions.iter().find(|s| s.connected).or(deck.sessions.first()).map(|s| s.id.clone()));
         deck.choose_session(first, cx);
@@ -144,6 +148,8 @@ impl Deck {
     }
     fn install_update(&mut self, cx: &mut Context<Self>) {
         let Some(r) = self.release.clone().filter(|_| !self.updating) else { return };
+        let n = Self::running(cx);
+        if n > 0 { return self.say(format!("The update restarts Skill Deck and would end what runs in {n} of its terminals. Close them first."), true, cx); }
         self.updating = true;
         self.say(format!("Downloading {}. Skill Deck restarts by itself.", r.version), false, cx);
         cx.spawn(async move |this, cx| {
@@ -154,9 +160,11 @@ impl Deck {
 
     fn sync(&mut self, sessions: Vec<Session>, cx: &mut Context<Self>) {
         self.follow_index(cx);
+        self.launch_next(cx);
         let gone = self.session.as_ref().is_some_and(|i| !sessions.iter().any(|s| &s.id == i));
         let changed = sessions != self.sessions;
         self.sessions = sessions;
+        if self.view == View::Work && self.work.follow() { cx.notify(); }
         if gone || self.session.is_none() { let next = self.sessions.first().map(|s| s.id.clone()); if next != self.session { self.choose_session(next, cx); } }
         if self.read_delivery() || changed { cx.notify(); }
     }
@@ -176,7 +184,7 @@ impl Deck {
         self.read_delivery();
         self.code.focus = self.session.as_ref().and_then(|i| core::queued_focus(i)).unwrap_or_default();
         self.show = self.saved_show();
-        if matches!(self.view, View::Code | View::Now) { self.show_code(cx); }
+        if matches!(self.view, View::Code | View::Now | View::Work) { self.show_code(cx); }
         // Start from what this session already has, so applying again never drops a skill silently.
         self.picked = if !self.queued.is_empty() { self.queued.clone() } else { self.delivered.iter().flat_map(|d| d.skills.iter().map(|s| s.id.clone())).collect() };
         let cwd = self.current().map(|s| s.cwd.clone()).unwrap_or_default();
@@ -285,10 +293,11 @@ impl Deck {
             self.text = Default::default();
             self.input.update(cx, |i, cx| i.clear(if v == View::Code { "Find a file, function or folder, or describe a task" } else { SEARCH }, cx));
         }
+        if v == View::Work { self.enter_work(cx); }
         self.view = v;
         self.cursor = 0;
         self.recording = false;
-        if matches!(self.view, View::Code | View::Now) { self.show_code(cx); self.refresh_code(cx); }
+        if matches!(self.view, View::Code | View::Now | View::Work) { self.show_code(cx); self.refresh_code(cx); }
         if self.view == View::Settings { self.autostart = win::starts_at_sign_in(); }
         self.list.scroll_to_item(0, ScrollStrategy::Top);
         self.refresh(cx);
@@ -334,6 +343,7 @@ impl Deck {
         if self.naming {
             let name = self.text.trim().to_string();
             if name.is_empty() { return self.say("Type a name for the preset.", true, cx); }
+            if self.work.naming { self.stop_naming(window, cx); return self.save_recipe(name, cx); }
             let names = self.picked.iter().filter_map(|i| self.skill(i)).map(|s| s.name.clone()).collect();
             self.cfg.presets.insert(name.clone(), names);
             self.stop_naming(window, cx);
@@ -342,8 +352,14 @@ impl Deck {
         else if let Some(id) = self.at_cursor().map(|s| s.id.clone()) { self.toggle(id, cx); }
     }
 
+    pub fn name_recipe(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        (self.naming, self.work.naming) = (true, true);
+        self.input.update(cx, |i, cx| { i.placeholder = "Name this recipe, then press Enter".into(); i.set("", window, cx); });
+        window.focus(&self.input.focus_handle(cx), cx);
+        cx.notify();
+    }
     fn stop_naming(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.naming = false;
+        (self.naming, self.work.naming) = (false, false);
         self.input.update(cx, |i, cx| { i.placeholder = SEARCH.into(); i.set("", window, cx); });
     }
 
@@ -530,6 +546,7 @@ impl Deck {
             .child(div().id("side-scroll").flex_1().overflow_y_scroll().px(px(10.)).pt(px(4.)).pb(px(12.)).flex().flex_col().gap(px(1.))
                 .child(self.nav("v-now".into(), "\u{e9d9}", "Session", None, View::Now, cx))
                 .child(self.nav("v-code".into(), "\u{e943}", "Codebase", None, View::Code, cx))
+                .child(self.nav("v-work".into(), "\u{e756}", "Terminal", None, View::Work, cx))
                 .child(div().flex_none().h(px(18.)))
                 .child(self.nav("v-you".into(), "\u{e735}", "For this project", None, View::ForYou, cx))
                 .child(self.nav("v-pick".into(), "\u{e73e}", "Selected", Some(self.picked.len()), View::Picked, cx))
@@ -685,7 +702,7 @@ impl Deck {
             .when_some(self.defaults.all.clone(), |e, v| e.child(line("Default for all projects", named(&v), quiet(button("clear-all", "Clear the default for all projects")).child("Clear").on_click(cx.listener(|d, _, _, cx| { d.defaults.all = None; d.write_defaults(cx) })).into_any_element())))
             .children(self.defaults.projects.iter().enumerate().map(|(i, (p, v))| { let k = p.clone(); line("Default for a project", format!("{p}: {}", named(v)), quiet(button(("clear", i), format!("Clear the default for {p}"))).child("Clear").on_click(cx.listener(move |d, _, _, cx| { d.defaults.projects.remove(&k); d.write_defaults(cx) })).into_any_element()) }))
             .child(line("Files", format!("Your skills, selections and code maps stay on this computer, in {}", core::data().display()), div().into_any_element()))
-            .child(line("Quit", "Closes Skill Deck completely. The shortcut stops working until you start it again.".into(), quiet(button("quit", "Quit Skill Deck")).child("Quit").on_click(|_, _, cx| cx.quit()).into_any_element()))
+            .child(line("Quit", "Closes Skill Deck completely. The shortcut stops working until you start it again.".into(), quiet(button("quit", "Quit Skill Deck")).child("Quit").on_click(cx.listener(|d, _, _, cx| { let n = Self::running(cx); if n > 0 && !std::mem::replace(&mut d.sure, true) { d.say(format!("{n} terminals are still running and would end. Press Quit again to end them."), true, cx) } else { cx.quit() } })).into_any_element()))
     }
     fn write_defaults(&mut self, cx: &mut Context<Self>) { match core::save("defaults.json", &self.defaults) { Ok(()) => self.say("Cleared.", false, cx), Err(e) => self.say(format!("Could not save: {e}"), true, cx) } }
 
@@ -709,6 +726,8 @@ impl Deck {
                         }))),
                     None if !self.code.focus.is_empty() && (self.view == View::Code || self.picked.is_empty()) => e.child(div().flex_1().min_w_0().truncate().text_size(px(13.)).child(format!("Focus: {}", self.code.focus.iter().map(|p| p.trim_end_matches('/').rsplit('/').next().unwrap_or(p)).collect::<Vec<_>>().join(", ")))).child(quiet(button("clear-focus", "Clear the focus")).h(px(26.)).child("Clear").on_click(cx.listener(|d, _, _, cx| { d.code.focus.clear(); cx.notify() }))),
                     None if self.view == View::Code => e.child(div().text_size(px(13.)).text_color(rgb(MUTED)).child("Press Enter to make the highlighted file a focus for Claude.")),
+                    None if self.picked.is_empty() && self.view == View::Work => e.child(div().text_size(px(13.)).text_color(rgb(MUTED)).child("Terminals keep running when you close the window. Ctrl Shift T shows the next one.")),
+                    None if self.picked.is_empty() && self.view == View::Now => e.child(div().text_size(px(13.)).text_color(rgb(MUTED)).child("Ctrl K for every command. Drag the map to turn it, scroll to come closer.")),
                     None if self.picked.is_empty() => e.child(div().text_size(px(13.)).text_color(rgb(MUTED)).child("Nothing selected. Press Enter to select the highlighted skill.")),
                     None => e.child(div().flex_1().min_w_0().flex().gap(px(6.)).overflow_hidden().children(self.picked.iter().enumerate().filter_map(|(i, id)| {
                         let s = self.skill(id)?;
@@ -810,19 +829,20 @@ fn stars(skills: &[Skill]) -> Vec<Star> {
 impl Render for Deck {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let still = self.cfg.reduce_motion || cx.reduce_motion();
-        if matches!(self.view, View::Code | View::Now) && self.code.tick(still) { window.request_animation_frame(); }
+        if matches!(self.view, View::Code | View::Now | View::Work) && self.code.tick(still) { window.request_animation_frame(); }
         let palette = if self.naming { None } else { self.palette() };
         let searching = palette.is_some();
         let root = div().id("deck").key_context("Deck").track_focus(&self.focus).size_full().flex().flex_col().bg(rgb(BASE)).text_color(rgb(IVORY)).font_family(*SANS)
             .on_action(cx.listener(|d, _: &Up, _, cx| d.move_by(-1, cx))).on_action(cx.listener(|d, _: &Down, _, cx| d.move_by(1, cx)))
             .on_action(cx.listener(|d, _: &PageUp, _, cx| d.move_by(-8, cx))).on_action(cx.listener(|d, _: &PageDown, _, cx| d.move_by(8, cx)))
-            .on_action(cx.listener(|d, _: &Toggle, w, cx| d.enter(w, cx))).on_action(cx.listener(|d, _: &Apply, _, cx| d.apply(cx)))
+            .on_action(cx.listener(|d, _: &Toggle, w, cx| if d.view == View::Work && d.work.composer.as_ref().is_some_and(|c| c.focus_handle(cx).is_focused(w)) { d.send(w, cx) } else { d.enter(w, cx) })).on_action(cx.listener(|d, _: &Apply, _, cx| d.apply(cx)))
             .on_action(cx.listener(|d, _: &Dismiss, w, cx| if d.naming { d.stop_naming(w, cx) } else if d.recording { d.recording = false; cx.notify() } else if !d.text.is_empty() { d.input.update(cx, |i, cx| i.set("", w, cx)) } else { w.remove_window() }))
             .on_action(cx.listener(|d, _: &Favorite, _, cx| if let Some(id) = d.at_cursor().map(|s| s.id.clone()) { d.favorite(id, cx) }))
             .on_action(cx.listener(|d, _: &SavePreset, w, cx| d.start_naming(w, cx))).on_action(cx.listener(|d, _: &Expand, w, cx| { let q = !d.quick; d.set_quick(q, w, cx) }))
             .on_action(cx.listener(|d, _: &Map, w, cx| { if d.quick { d.set_quick(false, w, cx) } let v = if d.view == View::Map { View::ForYou } else { View::Map }; d.go(v, cx) }))
             .on_action(cx.listener(|d, _: &Codebase, w, cx| { if d.quick { d.set_quick(false, w, cx) } d.go(View::Code, cx) }))
             .on_action(cx.listener(|d, _: &Overview, w, cx| { if d.quick { d.set_quick(false, w, cx) } d.go(View::Now, cx) }))
+            .on_action(cx.listener(|d, _: &Terminals, w, cx| { if d.quick { d.widen(w, cx) } d.go(View::Work, cx) })).on_action(cx.listener(|d, _: &NextTab, _, cx| d.next_tab(cx)))
             .on_action(cx.listener(|d, _: &Commands, w, cx| { d.type_text(">", w, cx); let f = d.input.focus_handle(cx); w.focus(&f, cx) }))
             .on_action(cx.listener(|d, _: &Back, _, cx| d.travel(true, cx))).on_action(cx.listener(|d, _: &Ahead, _, cx| d.travel(false, cx)))
             .on_action(cx.listener(|d, _: &Preferences, w, cx| { if d.quick { d.set_quick(false, w, cx) } d.go(View::Settings, cx) }))
@@ -835,10 +855,10 @@ impl Render for Deck {
             .child(div().flex().flex_1().min_h_0()
                 .when(!self.quick, |e| e.child(self.sidebar(cx)))
                 .child(div().flex().flex_1().min_w_0().min_h_0().mr(px(8.)).when(self.quick, |e| e.ml(px(8.))).bg(rgb(SHEET)).rounded(px(12.)).overflow_hidden().child(div().flex().flex_col().flex_1().min_w_0()
-                    .child(self.command_bar())
-                    .when(palette.is_none() && !matches!(self.view, View::Presets | View::Settings | View::Code | View::Now), |e| e.child(self.filters(cx)))
-                    .child(match self.view { _ if palette.is_some() => self.palette_list(palette.unwrap_or_default(), cx), View::Now => self.overview(cx).into_any_element(), View::Presets => self.presets(cx).into_any_element(), View::Settings => self.settings(cx).into_any_element(), View::Map => self.map(cx).into_any_element(), View::Code => self.codebase(cx).into_any_element(), _ if self.blank() => self.start(cx).into_any_element(), _ => self.list(cx) }))
-                .when(!self.quick && !searching && !matches!(self.view, View::Presets | View::Settings | View::Code | View::Now) && !self.rows.is_empty(), |e| e.child(self.inspector(cx)))))
+                    .when(self.view != View::Work || searching || self.naming, |e| e.child(self.command_bar()))
+                    .when(palette.is_none() && !matches!(self.view, View::Presets | View::Settings | View::Code | View::Now | View::Work), |e| e.child(self.filters(cx)))
+                    .child(match self.view { _ if palette.is_some() => self.palette_list(palette.unwrap_or_default(), cx), View::Now => self.overview(cx).into_any_element(), View::Work => self.workspace(window, cx), View::Presets => self.presets(cx).into_any_element(), View::Settings => self.settings(cx).into_any_element(), View::Map => self.map(cx).into_any_element(), View::Code => self.codebase(cx).into_any_element(), _ if self.blank() => self.start(cx).into_any_element(), _ => self.list(cx) }))
+                .when(!self.quick && !searching && !matches!(self.view, View::Presets | View::Settings | View::Code | View::Now | View::Work) && !self.rows.is_empty(), |e| e.child(self.inspector(cx)))))
             .child(self.dock(cx));
         if still { root.into_any_element() } else { root.with_animation("open", Animation::new(Duration::from_millis(140)).with_easing(ease_out_quint()), |e, t| e.opacity(0.4 + 0.6 * t)).into_any_element() }
     }

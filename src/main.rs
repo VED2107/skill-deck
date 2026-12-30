@@ -10,10 +10,13 @@ mod now;
 mod parse;
 mod serve;
 mod setup;
+mod talk;
+mod term;
 mod ui;
 mod update;
 mod watch;
 mod win;
+mod work;
 
 use gpui::{App, Bounds, QuitMode, TitlebarOptions, WindowBounds, WindowHandle, WindowOptions, prelude::*, px, size};
 use std::{cell::Cell, env, fs, rc::Rc};
@@ -56,6 +59,9 @@ fn main() {
     let session = args.iter().position(|a| a == "--session").and_then(|i| args.get(i + 1)).cloned();
     // `--serve`: the bridge's lookup process. No window; it ends with the session.
     if args.first().is_some_and(|a| a == "--serve") { return serve::run(); }
+    // `/deck` starts this program from inside a session. What ties it to that session must not reach the terminals opened here.
+    // Safe: nothing else runs yet.
+    for k in env::vars_os().map(|x| x.0).filter(|k| { let k = k.to_string_lossy(); k == "CLAUDECODE" || k == "CLAUDE_PID" || k == "CLAUDE_EFFORT" || ["SESSION", "MESSAGING", "CHILD", "ENTRYPOINT", "EXECPATH", "STARTER", "SSE_PORT"].iter().any(|w| k.starts_with(&format!("CLAUDE_CODE_{w}"))) }).collect::<Vec<_>>() { unsafe { env::remove_var(k) } }
     // The installer is this same program under another name.
     let named_setup = env::current_exe().is_ok_and(|p| p.file_stem().is_some_and(|n| n.to_string_lossy().to_lowercase().contains("setup")));
     let quiet = args.iter().any(|a| a == "--quiet");
@@ -89,6 +95,7 @@ fn main() {
     gpui_platform::application().run(move |cx: &mut App| {
         cx.set_quit_mode(QuitMode::Explicit);
         ui::bind(cx);
+        term::listen(cx);
         let slot: Open = Rc::default();
         if !background { show(&slot, session.is_some(), session, true, cx); }
         cx.spawn(async move |cx| {

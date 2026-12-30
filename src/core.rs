@@ -237,7 +237,7 @@ pub fn discover(project: Option<&Path>) -> Vec<Skill> {
 // ---- Sessions ----
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Session { pub id: String, pub name: String, pub cwd: PathBuf, pub status: String, pub updated: u64, pub connected: bool, pub model: String, pub models: Vec<String>, pub effort: String, pub effort_picked: bool, pub efforts: Vec<String> }
+pub struct Session { pub id: String, pub name: String, pub cwd: PathBuf, pub status: String, pub updated: u64, pub connected: bool, pub model: String, pub models: Vec<String>, pub effort: String, pub effort_picked: bool, pub efforts: Vec<String>, pub pid: u32, /** Its bridge takes messages from here. */ pub remote: bool }
 
 /// Live interactive sessions, most recently used first. Claude Code records them itself; `connected` ones have the bridge.
 pub fn sessions(alive: impl Fn(u32) -> bool) -> Vec<Session> {
@@ -257,9 +257,10 @@ pub fn sessions(alive: impl Fn(u32) -> bool) -> Vec<Session> {
                 effort_picked: bridge["picked"].is_string(),
                 efforts: bridge["efforts"].as_array().into_iter().flatten().filter_map(|m| m.as_str()).map(|m| clean(m, 20)).collect(),
                 name: clean(v["name"].as_str().unwrap_or(&folder), 60), cwd,
+                pid: v["pid"].as_u64().unwrap_or(0) as u32,
                 status: v["status"].as_str().unwrap_or("idle").into(),
                 updated: v["promptedAt"].as_u64().or(v["updatedAt"].as_u64()).unwrap_or(0),
-                connected: bridge.is_object(), id,
+                connected: bridge.is_object(), remote: bridge["remote"] == true, id,
             })
         }).collect();
     out.sort_by_key(|s| std::cmp::Reverse(s.updated));
@@ -339,6 +340,14 @@ pub fn queue(session: Option<&Session>, scope: Scope, token: &str, skills: Vec<P
     let scope = if scope == Scope::Prompt { scope } else { Scope::Session };
     save(&format!("queue/{}.json", s.id), &Queue { token: token.into(), scope, skills, focus, show })
 }
+/// Give a session a message, or stop its turn with `None`. Its bridge takes the file within a second, and ignores an old one.
+pub fn say(id: &str, text: Option<&str>) -> io::Result<()> {
+    if !safe_id(id) { return Err(io::Error::other("not a session")); }
+    let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+    save(&format!("say/{id}.json"), &serde_json::json!({ "text": text.map(|t| t.chars().take(20_000).collect::<String>()), "stop": text.is_none(), "at": at }))
+}
+/// A selection for a session that is about to start under this id.
+pub fn queue_new(id: &str, skills: Vec<Pick>, focus: Vec<String>, show: Show) -> io::Result<()> { save(&format!("queue/{id}.json"), &Queue { token: "start".into(), scope: Scope::Session, skills, focus, show }) }
 /// Ids waiting for the session's next prompt.
 pub fn queued(id: &str) -> Option<Vec<String>> {
     let v = json(&data().join(format!("queue/{id}.json")));
@@ -545,9 +554,9 @@ pub fn preset_ids(skills: &[Skill], names: &[impl AsRef<str>]) -> Vec<String> {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
-pub struct Config { pub hotkey: String, pub favorites: Vec<String>, pub presets: BTreeMap<String, Vec<String>>, pub reduce_motion: bool, pub updates: bool }
+pub struct Config { pub hotkey: String, pub favorites: Vec<String>, pub presets: BTreeMap<String, Vec<String>>, pub reduce_motion: bool, pub updates: bool, /** Projects the app started sessions in, newest first. */ pub folders: Vec<String>, /** Longest wait between two starts, in seconds. */ pub launch_gap: u64 }
 impl Default for Config {
-    fn default() -> Self { Config { hotkey: "Ctrl+Shift+K".into(), favorites: vec![], presets: BTreeMap::new(), reduce_motion: false, updates: true } }
+    fn default() -> Self { Config { hotkey: "Ctrl+Shift+K".into(), favorites: vec![], presets: BTreeMap::new(), reduce_motion: false, updates: true, folders: vec![], launch_gap: 20 } }
 }
 
 #[cfg(test)]

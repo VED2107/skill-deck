@@ -26,6 +26,8 @@ let current = ''
 let isFirstPrompt = true
 let needsRepeat = false
 let isTaking = false
+/** The running turn of the main conversation, which Stop ends. */
+let turn: string | undefined
 let models: readonly string[] = []
 const LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 type Level = (typeof LEVELS)[number]
@@ -175,13 +177,16 @@ async function save($: EngineInterface, file: string, value: unknown) {
   saving = mine
   await mine
 }
+/** A message the user wrote in the Skill Deck window. */
+const isOwn = (o: { kind: string; name?: string }) => o.kind === 'plugin' && o.name === 'skill-deck'
+
 async function announce($: EngineInterface, status: string, model?: string) {
   const id = await $.session.id()
   if (current && current !== id) await $.fs.remove(`${dir}/sessions/${current}.json`).catch(() => {})
   current = id
   await save($, `${dir}/sessions/${id}.json`, {
     id, cwd: await $.session.cwd(), root: await $.session.root(), status, model: model ?? (await $.session.model()), models,
-    effort: own && own.effort === undefined ? '' : (picked ?? own?.effort ?? ''), picked, efforts: own && own.effort === undefined ? [] : LEVELS, updatedAt: await $.clock.now(),
+    effort: own && own.effort === undefined ? '' : (picked ?? own?.effort ?? ''), picked, remote: true, efforts: own && own.effort === undefined ? [] : LEVELS, updatedAt: await $.clock.now(),
   })
 }
 async function markLoaded($: EngineInterface, how: Loaded['how'], matches: (s: Skill) => boolean) {
@@ -238,6 +243,22 @@ async function switchEffort($: EngineInterface) {
   await announce($, 'idle')
 }
 
+// What the user wrote in Skill Deck for this session, or the wish to stop. Claude Code's own calls do it; an old request is dropped.
+async function hear($: EngineInterface) {
+  const file = `${dir}/say/${current}.json`
+  const asked = current ? await load<{ text?: string; stop?: boolean; at: number }>($, file) : undefined
+  if (!asked) return
+  await $.fs.remove(file)
+  if (typeof asked.at !== 'number' || Math.abs((await $.clock.now()) - asked.at) > 60_000) return
+  if (asked.stop) {
+    if (turn) await $.turn.abort({ turnId: turn })
+    return
+  }
+  const text = typeof asked.text === 'string' ? asked.text.slice(0, 20_000).trim() : ''
+  // While Claude works, it reads the message at its next step.
+  if (text) await $.prompt.submit(turn ? { text, wait: false } : { text })
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const own = await $.env.get('SKILL_DECK_DATA') // tests keep apart from the installed copy
@@ -277,11 +298,19 @@ export const register: Register = on => {
       const root = await workingRoot($)
       // Read the project now, so the first question does not wait for it.
       if ((await mode($, root)) !== 'off' && (await $.fs.exists(`${dir}/skill-deck.exe`))) void ask($, { root, op: 'warm' }, 0)
+      $.clock.every(700, async () => {
+        await hear($).catch(err => $.ui.toast(`Skill Deck could not pass that on: ${err instanceof Error ? err.message : String(err)}`))
+      })
       $.clock.every(1500, async () => {
         if (models.length) await switchModel($).catch(() => {})
         await switchEffort($).catch(() => {})
       })
     }
+    return next(e)
+  })
+
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined) turn = e.turnId
     return next(e)
   })
 
@@ -297,6 +326,7 @@ export const register: Register = on => {
   })
 
   on('session.state', async ($, e, next) => {
+    if (e.status === 'idle') turn = undefined
     if (dir && current) await announce($, e.status)
     return next(e)
   })
@@ -328,7 +358,7 @@ export const register: Register = on => {
   on('prompt.submit', async ($, e, next) => {
     // Only what the user typed takes a selection; slash commands, notifications and other plugins do not.
     // 'sdk' is a headless run: it is announced, and so has a `current`, only under SKILL_DECK_HEADLESS.
-    if (!dir || !current || e.command || e.isMeta || !['composer', 'bridge', 'sdk'].includes(e.origin.kind)) return next(e)
+    if (!dir || !current || e.command || e.isMeta || !(['composer', 'bridge', 'sdk'].includes(e.origin.kind) || isOwn(e.origin))) return next(e)
     if ((await $.session.id()) !== current) await announce($, 'busy')
     const file = `${dir}/queue/${current}.json`
     let pick = await load<Selection>($, file)

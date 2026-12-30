@@ -62,11 +62,12 @@ impl Deck {
         if reach == Reach::Session && id.is_empty() { return self.say("No Claude Code session is open. Choose All sessions instead.", true, cx); }
         self.now.modes.set(m, reach, &id, &root);
         self.now.reach = Some(reach);
-        let open: Vec<String> = self.sessions.iter().map(|s| s.id.clone()).collect();
-        if let Err(e) = self.now.modes.store(&open.iter().map(String::as_str).collect::<Vec<_>>()) { return self.say(format!("Could not save: {e}"), true, cx); }
+        if let Err(e) = self.store_modes() { return self.say(format!("Could not save: {e}"), true, cx); }
         let whom = match reach { Reach::Session => "this session", Reach::Project => "this project", Reach::All => "all sessions" };
         self.say(match m { Mode::Off => format!("The map is off for {whom}."), Mode::First => format!("Claude gets likely places with each prompt, for {whom}."), Mode::Strict => format!("Claude asks the map before it searches, for {whom}.") }, false, cx);
     }
+
+    pub fn store_modes(&mut self) -> std::io::Result<()> { let open: Vec<String> = self.sessions.iter().map(|s| s.id.clone()).chain(self.work.expected.iter().cloned()).collect(); self.now.modes.store(&open.iter().map(String::as_str).collect::<Vec<_>>()) }
 
     /// The state of the map for this session, in one word and a sentence.
     fn map_state(&self) -> (&'static str, u32, String) {
@@ -86,7 +87,7 @@ impl Deck {
     }
 
     /// The largest line on the screen: what is happening, from what really happened.
-    fn headline(&self) -> (String, String) {
+    pub fn headline(&self) -> (String, String) {
         let Some(s) = self.current() else { return ("No session is open".into(), "Start Claude Code in a project. It appears here by itself.".into()) };
         if !s.connected { return (s.name.clone(), "It started without the bridge, so Skill Deck cannot see its work. Restart it with claude --resume.".into()); }
         let last = self.code.events.iter().rfind(|e| !matches!(e.kind.as_str(), "start" | "end"));
@@ -130,7 +131,7 @@ impl Deck {
                     .child(wide("Searches by hand", m.searches.to_string())).child(wide("Text added (estimate)", format!("{} tokens", tokens(m.tokens)))).child(wide("Savings", "not measured here".into()))))
     }
 
-    fn room_card(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub fn room_card(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let r = &self.now.room;
         let kind = |k: &Option<String>| k.clone().unwrap_or_default();
         let mut rows: Vec<_> = r.rows.iter().filter(|x| x.tokens > 0 && !matches!(kind(&x.kind).as_str(), "free" | "buffer" | "deferred")).cloned().collect();
@@ -198,7 +199,7 @@ impl Deck {
         let (head, sub) = self.headline();
         div().flex().flex_1().min_h_0()
             .child(div().flex().flex_col().flex_1().min_w_0()
-                .child(div().relative().flex().flex_1().min_h_0().child(self.space(true, cx))
+                .child(div().relative().flex().flex_1().min_h_0().pt(px(60.)).child(self.space(true, cx))
                     .child(div().absolute().top(px(4.)).left(px(24.)).right(px(24.)).flex().flex_col().gap(px(4.))
                         .child(div().id("headline").role(Role::Heading).aria_label(head.clone()).max_w(px(620.)).font_family(*DISPLAY).font_weight(FontWeight::SEMIBOLD).text_size(px(38.)).line_height(px(43.)).child(head))
                         .child(div().max_w(px(560.)).text_size(px(14.)).line_height(px(20.)).text_color(rgb(SOFT)).child(sub))
@@ -230,7 +231,7 @@ impl Deck {
                     c("Use the map in this session", "Claude gets likely places with each prompt", Act::Map(Mode::First, Reach::Session)), c("Use the map in this project", "Every session that works in it", Act::Map(Mode::First, Reach::Project)), c("Use the map in all sessions", "Every project", Act::Map(Mode::First, Reach::All)),
                     c("Ask the map before searching", "This session: Grep and Glob wait for a first lookup", Act::Map(Mode::Strict, Reach::Session)), c("Turn the map off in this session", "", Act::Map(Mode::Off, Reach::Session)), c("Turn the map off everywhere", "", Act::Map(Mode::Off, Reach::All)),
                     c("Show Claude all skills", "The normal list", Act::Skills(Show::Standard)), c("Selected skills first", "Only names for the rest", Act::Skills(Show::Focused)), c("Selected skills only", "The rest is not listed", Act::Skills(Show::Isolated)),
-                    c("Session", "Ctrl 1", Act::Go(View::Now)), c("Codebase", "Ctrl G", Act::Go(View::Code)), c("All skills", "", Act::Go(View::All)), c("Presets", "", Act::Go(View::Presets)), c("Constellation", "Ctrl M", Act::Go(View::Map)), c("Settings", "Ctrl ,", Act::Go(View::Settings)),
+                    c("Session", "Ctrl 1", Act::Go(View::Now)), c("Codebase", "Ctrl G", Act::Go(View::Code)), c("Terminal", "Ctrl T. Start, attach to or resume sessions", Act::Go(View::Work)), c("All skills", "", Act::Go(View::All)), c("Presets", "", Act::Go(View::Presets)), c("Constellation", "Ctrl M", Act::Go(View::Map)), c("Settings", "Ctrl ,", Act::Go(View::Settings)),
                     c("Follow Claude on the map", "", Act::Follow), c("Flat map", "", Act::Flat), c("Show the whole project", "", Act::Fit), c("Save selection as a preset", "Ctrl S", Act::Save), c("Forget this session's activity", "Deletes its timeline from this computer", Act::Forget), c("Quick or full deck", "Ctrl E", Act::Full),
                 ].into_iter().filter(|i| hit(&format!("{} {}", i.label, i.detail))).collect()
             }
