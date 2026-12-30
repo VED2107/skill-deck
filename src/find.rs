@@ -183,7 +183,10 @@ impl Finder {
         files.sort_unstable();
         let all = files.len() <= 400;
         let mut v = vec![];
+        // A cold disk must not hold Claude up: say what was found by then, and that there may be more.
+        let end = std::time::Instant::now() + std::time::Duration::from_millis(600);
         for i in files.into_iter().take(400) {
+            if std::time::Instant::now() > end { return (v, false); }
             let f = &g.files[i as usize];
             let Ok(t) = std::fs::read_to_string(g.root.join(&f.path)) else { continue };
             let part = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');

@@ -59,6 +59,8 @@ fn main() {
     let session = args.iter().position(|a| a == "--session").and_then(|i| args.get(i + 1)).cloned();
     // `--serve`: the bridge's lookup process. No window; it ends with the session.
     if args.first().is_some_and(|a| a == "--serve") { return serve::run(); }
+    // Sessions that started before an update still ask the way version 1 did.
+    if args.first().is_some_and(|a| a == "--map") { return println!("Skill Deck was updated. Restart this session to use the codebase map; use Grep and Glob until then."); }
     // `/deck` starts this program from inside a session. What ties it to that session must not reach the terminals opened here.
     // Safe: nothing else runs yet.
     for k in env::vars_os().map(|x| x.0).filter(|k| { let k = k.to_string_lossy(); k == "CLAUDECODE" || k == "CLAUDE_PID" || k == "CLAUDE_EFFORT" || ["SESSION", "MESSAGING", "CHILD", "ENTRYPOINT", "EXECPATH", "STARTER", "SSE_PORT"].iter().any(|w| k.starts_with(&format!("CLAUDE_CODE_{w}"))) }).collect::<Vec<_>>() { unsafe { env::remove_var(k) } }

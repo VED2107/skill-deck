@@ -274,8 +274,8 @@ impl Deck {
     /// What Claude is doing in the project, beside the words: the live map, then the room left.
     fn rail(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let (doing, sub) = self.headline();
-        div().id("rail").w(px(320.)).flex_none().overflow_y_scroll().pl(px(12.)).pr(px(24.)).pb(px(20.)).flex().flex_col().gap(px(14.))
-            .child(div().relative().flex().h(px(280.)).flex_none().rounded(px(12.)).bg(rgb(BASE)).overflow_hidden().child(self.space(true, cx)))
+        div().id("rail").w(px(320.)).flex_none().overflow_y_scroll().pl(px(8.)).pr(px(24.)).pb(px(20.)).flex().flex_col().gap(px(14.))
+            .child(div().relative().flex().h(px(280.)).flex_none().overflow_hidden().child(self.space(true, cx)))
             .child(div().flex_none().child(div().font_family(*DISPLAY).font_weight(FontWeight::SEMIBOLD).text_size(px(17.)).line_height(px(23.)).child(doing)).child(div().text_size(px(12.)).line_height(px(17.)).text_color(rgb(MUTED)).child(sub)))
             .child(self.room_card(cx))
     }

@@ -31,6 +31,12 @@ pub fn rules(root: &Path) -> Rules {
     all.get(&crate::core::norm(&root.to_string_lossy())).cloned().unwrap_or_default()
 }
 
+pub fn set_rules(root: &Path, r: Rules) -> std::io::Result<()> {
+    let mut all: HashMap<String, Rules> = crate::core::load("projects.json");
+    all.insert(crate::core::norm(&root.to_string_lossy()), r);
+    crate::core::save("projects.json", &all)
+}
+
 /// A folder that can be a project: not a drive, not the user's home, not something on the network.
 fn allowed(root: &Path) -> bool {
     let s = root.to_string_lossy();
@@ -124,7 +130,8 @@ fn reply(projects: &mut HashMap<String, Arc<Project>>, a: &Ask) -> Reply {
     if !allowed(&root) { return Reply { id: a.id, state: "failed", text: format!("{} is not a project folder.", a.root), ..Default::default() }; }
     let p = projects.entry(crate::core::norm(&a.root)).or_insert_with(|| Project::start(root)).clone();
     if a.op == "warm" { return Reply { id: a.id, state: "indexing", ..Default::default() }; }
-    if a.op == "rules" { p.relist(); }
+    // The user may have changed what to index in the app meanwhile.
+    if a.op == "rules" || p.peek().0.is_some_and(|i| i.graph.rules != rules(&p.root)) { p.relist(); }
     let (index, fresh, checked) = p.index(Duration::from_millis(a.wait.min(60_000)));
     let state = match (&index, fresh) { (Some(_), true) => "ready", (Some(_), false) => "updating", _ if p.state.lock().unwrap().failed => "failed", _ => "indexing" };
     let Some(i) = index else {

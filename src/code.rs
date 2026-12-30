@@ -60,6 +60,8 @@ pub struct Code {
     /// Files by how many others need them, the order in which they are drawn.
     order: Arc<Vec<u32>>,
     pub loading: bool,
+    /// The choice of what to index is open.
+    pub scope: bool,
     placing: bool,
     cam: Camera,
     goal: Option<Camera>,
@@ -371,7 +373,7 @@ impl Deck {
                     let area = Bounds::new(at, size(wide, px(big + 5.)));
                     if !b.contains(&area.origin) || !b.contains(&area.bottom_right()) || taken.iter().any(|t| t.intersects(&area)) { return; }
                     // A veil under the name, so dots and lines do not run through the letters.
-                    window.paint_quad(gpui::fill(Bounds::new(at - point(px(3.), px(0.)), size(px(s.chars().count() as f32 * big * 0.53 + 6.), px(big + 6.))), rgba((SHEET << 8) | 0xb8)).corner_radii(px(4.)));
+                    window.paint_quad(gpui::fill(Bounds::new(at - point(px(3.), px(0.)), size(px(s.chars().count() as f32 * big * 0.53 + 6.), px(big + 6.))), rgba((SHEET << 8) | 0xb0)).corner_radii(px(4.)));
                     taken.push(write(s, at, big, family, color, window, cx));
                 };
                 // Names, the most useful first: the file under the pointer, Claude's last steps, then folders, then files once there is room.
@@ -440,12 +442,12 @@ impl Deck {
         let mut at = String::new();
         let crumbs: Vec<(String, String)> = f.path.split('/').rev().skip(1).collect::<Vec<_>>().into_iter().rev().map(|s| { at = format!("{at}{s}/"); (s.to_string(), at.clone()) }).collect();
         let act = |id: &'static str, label: &'static str| quiet(button(id, label)).h(px(28.)).px(px(10.)).text_size(px(12.)).child(label);
-        div().id("file-info").flex_none().max_h(px(300.)).overflow_y_scroll().p(px(18.)).flex().flex_col().gap(px(12.)).bg(rgb(BASE)).rounded_t(px(12.))
+        div().id("file-info").flex_none().max_h(px(340.)).overflow_y_scroll().p(px(18.)).flex().flex_col().gap(px(12.)).bg(rgb(BASE)).rounded_t(px(12.)).rounded_br(px(12.))
             .child(div().flex().flex_col().gap(px(2.))
                 .child(div().flex().items_center().gap(px(6.)).child(div().flex_1().min_w_0().truncate().font_family(*DISPLAY).font_weight(FontWeight::SEMIBOLD).text_size(px(18.)).child(name(&f.path)))
                     .children([("back", "\u{e72b}", "Back", c.past.is_empty(), true), ("ahead", "\u{e72a}", "Forward", c.ahead.is_empty(), false)].map(|(id, code, label, none, back)| div().id(id).role(Role::Button).aria_label(label).tab_stop(true).focusable().flex_none().size(px(26.)).flex().items_center().justify_center().rounded(px(6.)).border_1().border_color(rgba(0)).focus_visible(|s| s.border_color(rgb(AMBER)))
                         .text_color(rgb(if none { 0x4a443c } else { SOFT })).when(!none, |e| e.cursor_pointer().hover(|s| s.bg(rgb(RAISED)))).child(icon(code, 11.)).on_click(cx.listener(move |d, _, _, cx| d.travel(back, cx))))))
-                .child(div().flex().flex_wrap().text_size(px(12.)).text_color(rgb(MUTED)).children(crumbs.into_iter().enumerate().map(|(n, (s, to))| div().id(("crumb", n)).role(Role::Link).aria_label(format!("Only files in {to}")).cursor_pointer().hover(|s| s.text_color(rgb(IVORY))).child(format!("{s}/")).on_click(cx.listener(move |d, _, w, cx| d.type_text(&to, w, cx)))))))
+                .child(div().flex().flex_wrap().text_size(px(12.)).text_color(rgb(MUTED)).children(crumbs.clone().into_iter().enumerate().map(|(n, (s, to))| div().id(("crumb", n)).role(Role::Link).aria_label(format!("Only files in {to}")).cursor_pointer().hover(|s| s.text_color(rgb(IVORY))).child(format!("{s}/")).on_click(cx.listener(move |d, _, w, cx| d.type_text(&to, w, cx)))))))
             .child(div().flex().flex_col().gap(px(4.)).child(fact("Size", if f.lines > 0 { format!("{}, about {} tokens", f.size(), tokens(f.tokens as u64)) } else { f.size() }))
                 .when(!f.symbols.is_empty(), |e| e.child(fact("Defines", f.symbols.iter().take(5).map(|s| s.name.as_str()).collect::<Vec<_>>().join(", ") + if f.symbols.len() > 5 { " and more" } else { "" })))
                 .when(!f.broken.is_empty(), |e| e.child(fact("Not found", f.broken.iter().take(4).cloned().collect::<Vec<_>>().join(", ")))))
@@ -456,6 +458,7 @@ impl Deck {
                 .when_some(dir, |e, dir| { let dir = format!("{dir}/"); let on = c.focus.contains(&c.full(&dir)); e.child(act("focus-folder", if on { "Remove folder" } else { "Add folder" }).on_click(cx.listener(move |d, _, _, cx| { d.code.toggle(dir.clone()); cx.notify() }))) })
                 .when(!f.uses.is_empty() && f.uses.len() <= 60, |e| e.child(act("focus-uses", "Add its imports").on_click(cx.listener(move |d, _, _, cx| { let v: Vec<usize> = d.code.graph().files[i].uses.iter().map(|u| *u as usize).collect(); d.code.add(v); cx.notify() }))))
                 .when((1..=60).contains(&c.used_by()[i].len()), |e| e.child(act("focus-by", "Add its importers").on_click(cx.listener(move |d, _, _, cx| { let v: Vec<usize> = d.code.used_by()[i].iter().map(|u| *u as usize).collect(); d.code.add(v); cx.notify() }))))
+                .when(c.scope && !crumbs.is_empty(), |e| { let dir = crumbs.last().map(|x| x.1.trim_end_matches('/').to_string()).unwrap_or_default(); e.child(act("leave-out", "Leave folder out").on_click(cx.listener(move |d, _, _, cx| { let dir = dir.clone(); d.index_as(move |r| if !r.exclude.contains(&dir) { r.exclude.push(dir) }, cx) }))) })
                 .child(self.chip("impact".into(), "Impact".into(), c.impact).h(px(28.)).aria_label("Show what a change of this file reaches").on_click(cx.listener(|d, _, _, cx| { d.code.impact = !d.code.impact; cx.notify() }))))
             .into_any_element()
     }
@@ -475,14 +478,34 @@ impl Deck {
             .child(div().w(px(320.)).flex_none().flex().flex_col().font_family(*SANS)
                 .child(div().px(px(18.)).pt(px(16.)).pb(px(10.)).flex().items_start().gap(px(8.))
                     .child(div().flex_1().min_w_0().child(div().truncate().font_family(*DISPLAY).text_size(px(18.)).font_weight(FontWeight::SEMIBOLD).child(folder)).child(div().text_size(px(12.)).text_color(rgb(MUTED)).child(format!("{} files, {links} imports", g.files.len()))).when(!left.is_empty(), |e| e.child(div().text_size(px(12.)).text_color(rgb(MUTED)).child(left))))
+                    .child(self.chip("scope".into(), "Index".into(), self.code.scope).aria_label("Choose what the index holds").on_click(cx.listener(|d, _, _, cx| { d.code.scope = !d.code.scope; cx.notify() })))
                     .child(self.chip("folder".into(), "Folder".to_string(), c.chosen.is_some()).on_click(cx.listener(|_, _, _, cx| {
                         let pick = cx.prompt_for_paths(gpui::PathPromptOptions { files: false, directories: true, multiple: false, prompt: Some("Show this project".into()) });
                         cx.spawn(async move |this, cx| { if let Ok(Ok(Some(v))) = pick.await && let Some(p) = v.into_iter().next() { this.update(cx, |d, cx| { d.code.chosen = Some(p.clone()); d.open_code(p, cx) }).ok(); } }).detach();
                     })))
                     .child(self.chip("touched".into(), format!("Used {used}"), c.only_touched).on_click(cx.listener(|d, _, _, cx| { d.code.only_touched = !d.code.only_touched; d.code.cursor = 0; d.refresh_code(cx) }))))
+                .when(c.scope, |e| e.child(self.scope_card(cx)))
                 .child(div().id("files").role(Role::ListBox).aria_label("Files").flex_1().min_h_0().py(px(4.)).map(|e| if c.rows.is_empty() && c.narrowed { e.child(div().px(px(18.)).text_size(px(13.)).text_color(rgb(MUTED)).child(if c.only_touched { "Claude has not used a file of this project in this session." } else { "No file matches. Try another word of the task." })) }
                     else { e.child(uniform_list("file-rows", c.rows.len(), cx.processor(|d: &mut Self, r: std::ops::Range<usize>, _, cx| r.map(|i| d.file_row(i, cx)).collect::<Vec<_>>())).track_scroll(&c.list).size_full()) }))
                 .children(c.selected().map(|i| self.file_info(i, cx))))
+    }
+    fn index_as(&mut self, change: impl FnOnce(&mut crate::graph::Rules), cx: &mut Context<Self>) {
+        let mut r = self.code.graph().rules.clone();
+        change(&mut r);
+        match crate::serve::set_rules(self.code.root(), r) {
+            Ok(()) => { if let Some(p) = &self.code.project { p.0.relist(); } self.code.loading = true; self.say("Reading the project again with this choice.", false, cx) }
+            Err(e) => self.say(format!("Could not save the choice: {e}"), true, cx),
+        }
+        cx.notify();
+    }
+    /// What the index of this project holds, for the map and for Claude.
+    fn scope_card(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        use crate::graph::Reach::*;
+        let r = &self.code.graph().rules;
+        div().flex_none().mx(px(18.)).mb(px(8.)).flex().flex_col().gap(px(8.))
+            .child(div().id("reach").role(Role::RadioGroup).aria_label("What the index holds").flex().flex_wrap().gap(px(5.)).children([(Source, "Source only"), (Project, "Project"), (Generated, "And generated"), (Dependencies, "And dependencies"), (Everything, "Everything")].map(|(v, n)| self.chip(format!("reach-{n}").into(), n.into(), r.reach == v).role(Role::RadioButton).aria_label(n).on_click(cx.listener(move |d, _, _, cx| d.index_as(|r| r.reach = v, cx))))))
+            .child(div().text_size(px(12.)).line_height(px(17.)).text_color(rgb(MUTED)).child(match r.reach { Source => "Code only: no assets, no documents.", Project => "All files of the project. Generated files and dependencies stay out.", Generated => "Build output too. The index gets larger.", Dependencies => "Installed packages too. This can take minutes.", Everything => "Every file there is. This can take minutes. Secrets are listed by name only." }))
+            .when(!r.exclude.is_empty(), |e| e.child(div().flex().flex_wrap().gap(px(5.)).children(r.exclude.iter().map(|x| { let n = x.clone(); self.chip(format!("out-{x}").into(), format!("{x} left out"), false).role(Role::Button).aria_label(format!("Index {x} again")).on_click(cx.listener(move |d, _, _, cx| { let n = n.clone(); d.index_as(move |r| r.exclude.retain(|e| *e != n), cx) })) }))))
     }
     /// Go to a file by its path in the project.
     pub fn find_file(&mut self, p: &str, cx: &mut Context<Self>) { if let Some(i) = self.code.graph().index(p) { self.pick_file(i, cx); self.code.by_hand(); self.code.fly(i, 2.4); } }

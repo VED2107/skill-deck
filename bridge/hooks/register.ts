@@ -209,10 +209,9 @@ function describe(pick: Selection) {
     : focus ? '' : 'The user cleared their Skill Deck selection. Stop applying skills selected there earlier.'
   return (text + focus).trim()
 }
-async function settle($: EngineInterface, pick: Selection) {
+async function settle($: EngineInterface, pick: Selection, was: string) {
   needsRepeat = false
   await $.fs.remove(`${dir}/queue/${current}.json`).catch(() => {})
-  const was = state?.show ?? 'standard'
   state = { token: pick.token, scope: pick.scope, deliveredAt: await $.clock.now(), skills: pick.skills, loaded: [], focus: pick.focus ?? [], show: pick.show ?? 'standard' }
   await save($, `${dir}/state/${current}.json`, state)
   // The listing already in the conversation is asked for again, with the new choice.
@@ -371,7 +370,9 @@ export const register: Register = on => {
     isFirstPrompt = false
     askedMap = nudged = false
     const context: string[] = pick ? [describe(pick)] : []
-    if (pick) state = { ...(state ?? { token: '', scope: '', deliveredAt: 0, skills: [], loaded: [] }), focus: pick.focus ?? [] }
+    // The list of skills for this prompt is made while it enters, so the choice must hold before that.
+    const before = state
+    if (pick) state = { ...(state ?? { token: '', scope: '', deliveredAt: 0, loaded: [] }), skills: pick.skills, show: pick.show ?? 'standard', focus: pick.focus ?? [] }
     const root = await workingRoot($)
     if ((await mode($, root)) !== 'off' && e.text.trim().length > 7) {
       // Never hold a prompt back: without an index in time, Claude simply asks later.
@@ -385,8 +386,11 @@ export const register: Register = on => {
     }
     if (!context.length) return next(e)
     const entered = await next({ ...e, context: [...(e.context ?? []), ...context] })
-    if ('drop' in entered) return entered
-    if (pick) await settle($, pick)
+    if ('drop' in entered) {
+      state = before
+      return entered
+    }
+    if (pick) await settle($, pick, before?.show ?? 'standard')
     return entered
   })
 
@@ -463,7 +467,7 @@ export const register: Register = on => {
     try {
       const pick = await load<Selection>($, `${dir}/queue/${current}.json`)
       if (!pick) return done
-      await settle($, pick)
+      await settle($, pick, state?.show ?? 'standard')
       return { ...done, context: [...(done.context ?? []), describe(pick)] }
     } finally {
       isTaking = false
