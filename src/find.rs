@@ -20,6 +20,11 @@ const RELATED: [&str; 26] = [
 ];
 const STOP: &str = " the and for with this that from not are was has have will can all any but out our its you your they them when where which what how why who please want need should could would just only also into onto over after before then than there here some more most very fix bug issue problem add implement update change make create remove improve find locate show tell explain look check see get use using used work working works broken wrong correctly properly instead still like one two new old lets let me my it is in on of to at be do does doing did don an as by if or so we i a thing things code file files project codebase repo repository app defined define definition implemented import imported imports directly line ";
 
+/// Words of an instruction or of small talk. They count a little, in case the task is about them, and never make an answer on their own.
+const WEAK: &str = " answer reply respond name names path paths function functions method methods class line lines list word words five four three first last whether decide happen happens call called start begin end put set thank thanks good great nice ok okay yes no sure perfect cool continue go ahead commit push pull merge run rerun again explain detail details write read give take keep really actually currently now today user users click clicked page screen ";
+/// Folders that show how to use the code instead of being it.
+const SHOWN: [&str; 12] = ["docs", "doc", "examples", "example", "demo", "demos", "experiments", "samples", "fixtures", "benchmarks", "stories", "playground"];
+
 pub struct Finder { posts: HashMap<u32, Vec<(u32, u8)>>, pub used_by: Vec<Vec<u32>> }
 
 pub struct Term { hash: u32, weight: f32, /** Position of the word in the question; related words share none. */ direct: Option<usize> }
@@ -37,11 +42,18 @@ pub fn terms(q: &str) -> Vec<Term> {
     let mut add = |h: u32, weight: f32, direct: Option<usize>| if seen.insert(h) { v.push(Term { hash: h, weight, direct }); };
     let mut n = 0;
     let mut plain: Vec<String> = vec![];
+    let mut before: Option<char> = None;
     for w in q.split(|c: char| !(c.is_alphanumeric() || matches!(c, '_' | '$' | '-'))).map(|w| w.trim_matches(['-', '$'])).filter(|w| w.len() > 1).take(400) {
         let p = pieces(w);
         // An identifier as a whole is far rarer, and so far more telling, than its parts.
         if p.len() > 1 { add(hash(&p.concat().to_lowercase()), 2.5, Some(n)); n += 1; }
-        for x in p { let x = x.to_lowercase(); if x.len() > 1 && !STOP.contains(&format!(" {x} ")) && !x.bytes().all(|b| b.is_ascii_digit()) { let s = stem(&x); add(hash(&s), 1., Some(n)); plain.push(s); n += 1; } }
+        for x in p {
+            let x = x.to_lowercase();
+            // Two words often become one short name: "memory map" is mmap, "regular expression" no.
+            if let Some(c) = before { add(hash(&stem(&format!("{c}{x}"))), 1.6, None); }
+            before = x.chars().next().filter(|_| x.len() > 3 && x.is_ascii());
+            if x.len() > 1 && !STOP.contains(&format!(" {x} ")) && !x.bytes().all(|b| b.is_ascii_digit()) { let s = stem(&x); if WEAK.contains(&format!(" {x} ")) { add(hash(&s), 0.3, None); } else { add(hash(&s), 1., Some(n)); n += 1; } plain.push(s); }
+        }
     }
     for g in RELATED { let g: Vec<String> = g.split(' ').map(stem).collect(); if g.iter().any(|w| plain.contains(w)) { for w in &g { add(hash(w), 0.22, None); } } }
     v
@@ -96,6 +108,7 @@ impl Finder {
             score[i] *= 0.35 + 0.65 * (cover[i] as f32 / asked).min(1.);
             if f.role != Role::Source { score[i] *= 0.5; }
             if !tests && is_test(&f.path) { score[i] *= 0.55; }
+            if !f.path.split('/').rev().skip(1).all(|d| !SHOWN.contains(&d)) && !ts.iter().any(|t| t.direct.is_some() && SHOWN.iter().any(|d| hash(&stem(d)) == t.hash)) { score[i] *= 0.6; }
             if near.focus.contains(&i) { score[i] *= 1.5; }
             if near.touched.contains(&i) { score[i] *= 1.15; }
         }
@@ -113,7 +126,7 @@ impl Finder {
     /// Whether a ranking is worth showing without being asked: names must match, not only words in the text.
     pub fn sure(&self, hits: &[Hit], q: &str) -> bool {
         let asked = terms(q).iter().filter(|t| t.direct.is_some()).count();
-        hits.first().is_some_and(|h| h.named && h.score > 7. && (asked < 3 || h.cover * asked as f32 >= 1.9))
+        hits.first().is_some_and(|h| h.named && h.score > 7. && asked > 0 && (asked < 3 || h.cover * asked as f32 >= 1.9))
     }
 
     /// The definitions of a file that fit the question; without any, the ones around the lines that mention it.
@@ -135,8 +148,11 @@ impl Finder {
             v = by.into_iter().map(|(i, w)| (w / (1. + (f.symbols[i].end - f.symbols[i].line) as f32 / 80.), &f.symbols[i])).collect();
         }
         v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.line.cmp(&b.1.line)));
-        v.truncate(most);
-        v.into_iter().map(|x| x.1).collect()
+        // Overloads and re-declarations count once, as the longest of them.
+        let mut out: Vec<&Symbol> = vec![];
+        for (_, s) in v { match out.iter_mut().find(|o| o.name == s.name && o.of == s.of) { Some(o) => if s.end - s.line > o.end - o.line { *o = s; }, None => out.push(s) } }
+        out.truncate(most);
+        out
     }
 
     pub fn tests(&self, g: &Graph, file: usize) -> Vec<usize> {
@@ -207,8 +223,8 @@ impl Finder {
         let hits = self.rank(g, q, near);
         let mut a = Answer { considered: hits.len(), ..Default::default() };
         if !self.sure(&hits, q) { return a; }
-        let floor = hits[0].score * 0.3;
-        for h in hits.iter().take_while(|h| h.score >= floor).take(8) {
+        let floor = hits[0].score * 0.4;
+        for h in hits.iter().take_while(|h| h.score >= floor).take(6) {
             let ss = self.places(g, h.file, q, 3);
             let line = format!("{}{}\n", plain(&g.files[h.file].path), if ss.is_empty() { String::new() } else { format!(" {}", ss.iter().map(|s| plain(&mark(s))).collect::<Vec<_>>().join(", ")) });
             if a.text.len() + line.len() > budget { break; }

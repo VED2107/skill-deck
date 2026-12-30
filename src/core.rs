@@ -277,6 +277,11 @@ fn safe_id(id: &str) -> bool {
 #[serde(rename_all = "lowercase")]
 pub enum Scope { Prompt, Session, Project, All }
 
+/// What Claude is told about the skills that were not picked: everything, only their names, or nothing.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Show { #[default] Standard, Focused, Isolated }
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Pick { pub id: String, pub name: String, pub path: String, pub native: bool }
 impl From<&Skill> for Pick {
@@ -285,12 +290,12 @@ impl From<&Skill> for Pick {
     }
 }
 #[derive(Serialize, Deserialize)]
-struct Queue { token: String, scope: Scope, skills: Vec<Pick>, #[serde(default)] focus: Vec<String> }
+struct Queue { token: String, scope: Scope, skills: Vec<Pick>, #[serde(default)] focus: Vec<String>, #[serde(default)] show: Show }
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Defaults { #[serde(default, skip_serializing_if = "Option::is_none")] pub all: Option<Vec<Pick>>, #[serde(default)] pub projects: BTreeMap<String, Vec<Pick>> }
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct Delivered { pub token: String, pub skills: Vec<Pick>, pub loaded: Vec<Loaded> }
+pub struct Delivered { pub show: Show, pub token: String, pub skills: Vec<Pick>, pub loaded: Vec<Loaded> }
 #[derive(Clone, Debug, Deserialize)]
 pub struct Loaded { pub id: String }
 
@@ -315,7 +320,7 @@ pub fn set_effort(s: &Session, effort: &str) -> io::Result<()> { save(&format!("
 pub fn set_model(s: &Session, model: &str) -> io::Result<()> { save(&format!("model/{}.json", s.id), &serde_json::json!({ "model": model })) }
 
 /// Queue a selection. Prompt and session scopes reach one session; the others also become a default for later sessions.
-pub fn queue(session: Option<&Session>, scope: Scope, token: &str, skills: Vec<Pick>, focus: Vec<String>) -> io::Result<()> {
+pub fn queue(session: Option<&Session>, scope: Scope, token: &str, skills: Vec<Pick>, focus: Vec<String>, show: Show) -> io::Result<()> {
     if matches!(scope, Scope::Project | Scope::All) {
         let mut d: Defaults = load("defaults.json");
         let some = !skills.is_empty();
@@ -332,7 +337,7 @@ pub fn queue(session: Option<&Session>, scope: Scope, token: &str, skills: Vec<P
         return if scope == Scope::All { Ok(()) } else { Err(io::Error::other("No connected session")) };
     };
     let scope = if scope == Scope::Prompt { scope } else { Scope::Session };
-    save(&format!("queue/{}.json", s.id), &Queue { token: token.into(), scope, skills, focus })
+    save(&format!("queue/{}.json", s.id), &Queue { token: token.into(), scope, skills, focus, show })
 }
 /// Ids waiting for the session's next prompt.
 pub fn queued(id: &str) -> Option<Vec<String>> {
@@ -342,6 +347,7 @@ pub fn queued(id: &str) -> Option<Vec<String>> {
 pub fn queued_focus(id: &str) -> Option<Vec<String>> {
     Some(json(&data().join(format!("queue/{id}.json")))["focus"].as_array()?.iter().filter_map(|s| s.as_str().map(Into::into)).collect())
 }
+pub fn queued_show(id: &str) -> Option<Show> { serde_json::from_value(json(&data().join(format!("queue/{id}.json")))["show"].clone()).ok() }
 /// Files Claude read or changed in a session, oldest first, with forward slashes. The bridge records them.
 pub fn touched(id: &str) -> Vec<String> {
     json(&data().join(format!("touched/{id}.json"))).as_array().into_iter().flatten().filter_map(|p| p.as_str()).map(|p| p.replace('\\', "/")).collect()

@@ -2,11 +2,17 @@
 //! Skill Deck: choose Claude Code skills in a native window. The bridge plugin in `bridge/` delivers them.
 mod code;
 mod core;
+mod find;
 mod graph;
 mod input;
+mod live;
+mod now;
+mod parse;
+mod serve;
 mod setup;
 mod ui;
 mod update;
+mod watch;
 mod win;
 
 use gpui::{App, Bounds, QuitMode, TitlebarOptions, WindowBounds, WindowHandle, WindowOptions, prelude::*, px, size};
@@ -48,13 +54,8 @@ fn report(r: Result<String, String>, quiet: bool) {
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     let session = args.iter().position(|a| a == "--session").and_then(|i| args.get(i + 1)).cloned();
-    // `--map <folder> <words>`: the bridge's lookup tool. Prints and ends; no window.
-    if let Some(i) = args.iter().position(|a| a == "--map") {
-        use std::io::Write;
-        let root = core::project_root(std::path::Path::new(args.get(i + 1).map_or(".", |s| s)));
-        let _ = std::io::stdout().write_all(graph::open(&root).answer(args.get(i + 2).map_or("", |s| s)).as_bytes());
-        return;
-    }
+    // `--serve`: the bridge's lookup process. No window; it ends with the session.
+    if args.first().is_some_and(|a| a == "--serve") { return serve::run(); }
     // The installer is this same program under another name.
     let named_setup = env::current_exe().is_ok_and(|p| p.file_stem().is_some_and(|n| n.to_string_lossy().to_lowercase().contains("setup")));
     let quiet = args.iter().any(|a| a == "--quiet");

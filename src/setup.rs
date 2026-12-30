@@ -74,7 +74,7 @@ pub fn uninstall(everything: bool) -> Result<(), String> {
     let _ = run(Path::new("reg"), &["delete", APPS, "/f"]);
     let dir = data();
     stop(&dir.join("skill-deck.exe"));
-    for d in ["bridge", "sessions", "queue", "state", "model", "effort", "touched", "graphs", "update"] { let _ = fs::remove_dir_all(dir.join(d)); }
+    for d in ["bridge", "sessions", "queue", "state", "model", "effort", "touched", "graphs", "activity", "listing", "context", "update"] { let _ = fs::remove_dir_all(dir.join(d)); }
     for f in ["index.json", "open.txt", "update.json", "setup-error.txt", "skill-deck.old.exe"] { let _ = fs::remove_file(dir.join(f)); }
     if everything { for f in ["config.json", "defaults.json"] { let _ = fs::remove_file(dir.join(f)); } }
     // A program cannot delete its own file, so a short-lived shell does it after this process ends.

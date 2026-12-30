@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::{fs, os::windows::process::CommandExt, process::Command, time::UNIX_EPOCH};
 
 /// Raised when the stored form or the scanner changes, so an old index is built again instead of trusted.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 const SOURCES: [&str; 25] = [
     "ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts", "vue", "svelte", "css", "scss", "py", "rs", "go", "java", "kt", "swift", "dart", "c", "h", "cpp", "hpp", "cs", "sql",
 ];
@@ -85,6 +85,9 @@ fn role(p: &str) -> Role {
     if folders().any(|s| OUTPUT.contains(&s)) { return Role::Generated; }
     if SOURCES.contains(&ext) && !name.contains(".min.") && !name.ends_with(".d.ts") { Role::Source } else { Role::Asset }
 }
+
+/// Whether a change at this path can matter: not in git's own folder, in dependencies or in build output.
+pub fn watched(p: &str) -> bool { !p.is_empty() && !p.split('/').any(|s| s == ".git" || DEPENDENCIES.contains(&s) || OUTPUT.contains(&s)) }
 
 /// Every file below `root` that the rules cover, with its role. Links are listed, never followed.
 fn list(root: &Path, rules: &Rules, counts: &mut Counts) -> Vec<(String, Role)> {
@@ -271,7 +274,7 @@ impl<'a> Resolver<'a> {
             _ => {
                 let spec = spec.split(['?', '#']).next().filter(|s| !s.is_empty()).unwrap_or(spec);
                 if spec.starts_with('.') { return local(self.exact(&join(dir, spec))); }
-                for (d, rules) in self.aliases.iter().filter(|(d, _)| d.is_empty() || dir == d || dir.strip_prefix(d.as_str()).is_some_and(|r| r.starts_with('/'))) {
+                for (_, rules) in self.aliases.iter().filter(|(d, _)| d.is_empty() || dir == d || dir.strip_prefix(d.as_str()).is_some_and(|r| r.starts_with('/'))) {
                     for (a, b, to) in rules {
                         let mid = if b == "\0" { (spec == a).then_some("") } else { spec.strip_prefix(a.as_str()).and_then(|r| r.strip_suffix(b.as_str())) };
                         let Some(mid) = mid else { continue };
@@ -379,7 +382,12 @@ impl Graph {
     pub fn update(&mut self, paths: &[String]) -> bool {
         let mut again = vec![];
         for p in paths {
-            let Some(i) = self.index(p) else { return false };
+            let Some(i) = self.index(p) else {
+                // Windows reports a folder as changed when something in it did; the file itself is reported as well.
+                let start = format!("{p}/");
+                if self.files.get(self.files.partition_point(|f| f.path < start)).is_some_and(|f| f.path.starts_with(&start)) && self.root.join(p).is_dir() { continue; }
+                return false;
+            };
             let Ok(f) = read(&self.root, p, self.files[i].role, Some(&self.files[i])) else { return false };
             if f.stamp != self.files[i].stamp { self.files[i] = f; again.push(i); }
         }
@@ -391,24 +399,6 @@ impl Graph {
         for (i, (u, b)) in links { self.files[i].uses = u; self.files[i].broken = b; }
         true
     }
-}
-
-fn cache_name(root: &Path) -> PathBuf {
-    // FNV-1a: short and stable between versions of the program.
-    let h = crate::core::norm(&root.to_string_lossy()).bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
-    crate::core::data().join(format!("graphs/{h:016x}.json"))
-}
-/// The stored index, whatever its age. Empty when there is none, it is damaged, or another version wrote it.
-pub fn stored(root: &Path) -> Graph {
-    fs::read(cache_name(root)).ok().and_then(|b| serde_json::from_slice::<Graph>(&b).ok()).filter(|g| g.version == VERSION && g.root == root).unwrap_or_default()
-}
-pub fn store(g: &Graph) -> std::io::Result<()> { crate::core::write(&cache_name(&g.root), &serde_json::to_vec(g)?) }
-/// The current index; only changed files are read again.
-pub fn open(root: &Path, rules: &Rules, seen: &Progress) -> Option<Graph> {
-    let old = stored(root);
-    let new = build(root, rules, old.clone(), seen)?;
-    if new != old { let _ = store(&new); }
-    Some(new)
 }
 
 impl File {
@@ -484,6 +474,17 @@ impl Graph {
         (p, groups.into_iter().enumerate().map(|(k, (name, _))| (name, c[k].map(|v| v / far), r[k] / far)).collect())
     }
 }
+
+fn cache_name(root: &Path) -> PathBuf {
+    // FNV-1a: short and stable between versions of the program.
+    let h = crate::core::norm(&root.to_string_lossy()).bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
+    crate::core::data().join(format!("graphs/{h:016x}.json"))
+}
+/// The stored index, whatever its age. Empty when there is none, it is damaged, or another version wrote it.
+pub fn stored(root: &Path) -> Graph {
+    fs::read(cache_name(root)).ok().and_then(|b| serde_json::from_slice::<Graph>(&b).ok()).filter(|g| g.version == VERSION && g.root == root).unwrap_or_default()
+}
+pub fn store(g: &Graph) -> std::io::Result<()> { crate::core::write(&cache_name(&g.root), &serde_json::to_vec(g)?) }
 
 #[cfg(test)]
 pub mod tests {
@@ -574,7 +575,7 @@ pub mod tests {
         fs::write(&p, "{\"version\":1,\"root\":").unwrap();
         assert_eq!(stored(&d), Graph::default());
         store(&Graph { version: 0, ..g.clone() }).unwrap();
-        assert_eq!((stored(&d), open(&d, &Rules::default(), &Progress::default()).unwrap()), (Graph::default(), g));
+        assert_eq!((stored(&d), all(&d)), (Graph::default(), g));
         for p in [d, p] { let _ = fs::remove_dir_all(&p); let _ = fs::remove_file(p); }
     }
     #[test] fn layout_is_stable_and_bounded() {
