@@ -1,6 +1,6 @@
 //! The window: sidebar, command bar, skill list, inspector and dock.
 use std::sync::LazyLock;
-use crate::core::{self, Advice, CATEGORIES, Config, Defaults, Delivered, Label, PRESETS, Pick, Scope, Session, Skill, Status};
+use crate::core::{self, Advice, Show, CATEGORIES, Config, Defaults, Delivered, Label, PRESETS, Pick, Scope, Session, Skill, Status};
 use crate::{input::TextInput, win};
 use gpui::{
     Animation, AnimationExt, AnyElement, App, Bounds, Context, Div, Entity, FocusHandle, Focusable, FontWeight, KeyBinding, KeyDownEvent, MouseButton, MouseDownEvent,
@@ -9,17 +9,17 @@ use gpui::{
 };
 use std::{cell::Cell, collections::HashMap, path::PathBuf, rc::Rc, time::Duration};
 
-// Warm neutrals. Orange means "yours": selected or primary. Amber means "live": Claude has really loaded it.
-pub const BASE: u32 = 0x161412;
-pub const PANEL: u32 = 0x1c1a17;
-pub const RAISED: u32 = 0x26231f;
-pub const LINE: u32 = 0x322e29;
+// Warm neutrals: a dark frame, one sheet on it, and tones instead of lines. Orange means "yours": selected or primary. Amber means "live": Claude has really loaded it.
+pub const BASE: u32 = 0x110f0d;
+pub const SHEET: u32 = 0x1a1815;
+pub const RAISED: u32 = 0x2a2622;
+pub const LINE: u32 = 0x35302a;
 pub const IVORY: u32 = 0xf3ecdf;
 pub const SOFT: u32 = 0xc9c0b1;
 pub const MUTED: u32 = 0x9a9184;
 pub const ORANGE: u32 = 0xd9662b;
 pub const AMBER: u32 = 0xe8a548;
-const RED: u32 = 0xe5735a;
+pub const RED: u32 = 0xe5735a;
 /// The first of these fonts this Windows has: the newer ones came with Windows 11.
 fn installed(files: &[(&str, &'static str)], last: &'static str) -> &'static str {
     let dir = std::path::PathBuf::from(std::env::var_os("WINDIR").unwrap_or("C:/Windows".into())).join("Fonts");
@@ -31,45 +31,46 @@ pub static MONO: LazyLock<&str> = LazyLock::new(|| installed(&[("CascadiaMono.tt
 static ICONS: LazyLock<&str> = LazyLock::new(|| installed(&[("SegoeIcons.ttf", "Segoe Fluent Icons")], "Segoe MDL2 Assets"));
 const ROW: f32 = 54.;
 
-actions!(deck, [Up, Down, PageUp, PageDown, Toggle, Apply, Dismiss, Favorite, SavePreset, Expand, Map, Codebase, NextSession, NextScope, ClearPicks, FocusNext, FocusPrev, Preferences]);
+actions!(deck, [Up, Down, PageUp, PageDown, Toggle, Apply, Dismiss, Favorite, SavePreset, Expand, Map, Codebase, NextSession, NextScope, ClearPicks, FocusNext, FocusPrev, Preferences, Overview, Back, Ahead, Commands, Terminals, NextTab]);
 
 pub fn bind(cx: &mut App) {
     crate::input::bind(cx);
+    crate::term::bind(cx);
     let c = Some("Deck");
     cx.bind_keys([
         KeyBinding::new("up", Up, c), KeyBinding::new("down", Down, c), KeyBinding::new("pageup", PageUp, c), KeyBinding::new("pagedown", PageDown, c),
         KeyBinding::new("enter", Toggle, Some("TextInput")), KeyBinding::new("ctrl-enter", Apply, c), KeyBinding::new("escape", Dismiss, c), KeyBinding::new("ctrl-d", Favorite, c),
         KeyBinding::new("ctrl-s", SavePreset, c), KeyBinding::new("ctrl-e", Expand, c), KeyBinding::new("ctrl-m", Map, c), KeyBinding::new("ctrl-g", Codebase, c), KeyBinding::new("ctrl-tab", NextSession, c),
         KeyBinding::new("ctrl-j", NextScope, c), KeyBinding::new("ctrl-backspace", ClearPicks, c), KeyBinding::new("tab", FocusNext, c), KeyBinding::new("shift-tab", FocusPrev, c),
-        KeyBinding::new("ctrl-,", Preferences, c),
+        KeyBinding::new("ctrl-,", Preferences, c), KeyBinding::new("ctrl-1", Overview, c), KeyBinding::new("alt-left", Back, c), KeyBinding::new("alt-right", Ahead, c), KeyBinding::new("ctrl-k", Commands, c), KeyBinding::new("ctrl-shift-p", Commands, c), KeyBinding::new("ctrl-t", Terminals, c), KeyBinding::new("ctrl-shift-t", NextTab, c),
     ]);
 }
 
 #[derive(Clone, PartialEq, Debug)]
-pub enum View { ForYou, Picked, Favorites, All, Category(&'static str), Presets, Map, Code, Settings }
+pub enum View { Now, Work, ForYou, Picked, Favorites, All, Category(&'static str), Presets, Map, Code, Settings }
 
 /// Where one selected skill stands in the chosen session. Only the bridge can move it past Queued.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Stage { Selected, Queued, Delivered, Invoked }
 
 pub struct Deck {
-    skills: Vec<Skill>,
+    pub skills: Vec<Skill>,
     rows: Vec<usize>,
     advice: HashMap<String, Advice>,
-    picked: Vec<String>,
-    cursor: usize,
-    view: View,
+    pub picked: Vec<String>,
+    pub cursor: usize,
+    pub view: View,
     pub quick: bool,
-    sessions: Vec<Session>,
-    session: Option<String>,
+    pub sessions: Vec<Session>,
+    pub session: Option<String>,
     queued: Vec<String>,
-    delivered: Option<Delivered>,
+    pub delivered: Option<Delivered>,
     defaults: Defaults,
     scope: Scope,
-    cfg: Config,
+    pub cfg: Config,
     stack: Vec<&'static str>,
     stack_of: PathBuf,
-    text: SharedString,
+    pub text: SharedString,
     /// Chips that are on: kinds from `core::FILTERS` and source names.
     tags: Vec<String>,
     ready_only: bool,
@@ -89,9 +90,16 @@ pub struct Deck {
     map_bounds: Rc<Cell<Bounds<Pixels>>>,
     hover: Option<usize>,
     pub code: crate::code::Code,
+    /// What the bridge wrote down about the chosen session.
+    pub now: crate::now::Now,
+    pub work: crate::work::Work,
+    /// What Claude is told about the skills that are not selected.
+    pub show: Show,
     /// A newer version, when there is one, and whether it is being fetched.
     release: Option<crate::update::Release>,
     updating: bool,
+    /// Quit was pressed once although terminals run.
+    sure: bool,
     _poll: Task<()>,
 }
 
@@ -99,7 +107,7 @@ impl Focusable for Deck { fn focus_handle(&self, _: &App) -> FocusHandle { self.
 
 impl Deck {
     pub fn new(quick: bool, session: Option<String>, hotkey_ok: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let input = cx.new(|cx| TextInput::new("Search skills, or describe what you are building", cx));
+        let input = cx.new(|cx| TextInput::new(SEARCH, cx));
         window.focus(&input.focus_handle(cx), cx);
         cx.observe(&input, |this, input, cx| {
             let t = input.read(cx).content.clone();
@@ -109,10 +117,11 @@ impl Deck {
             skills: core::cached(), rows: vec![], advice: HashMap::new(), picked: vec![], cursor: 0, view: View::ForYou, quick, sessions: core::sessions(win::alive), session: None,
             queued: vec![], delivered: None, defaults: core::load("defaults.json"), scope: Scope::Session, cfg: core::load("config.json"), stack: vec![], stack_of: PathBuf::new(),
             text: "".into(), tags: vec![], ready_only: false, show_sources: false, show_models: false, show_effort: false, input, focus: cx.focus_handle(), list: UniformListScrollHandle::new(), note: None, note_id: 0, naming: false, recording: false, autostart: false,
-            scanning: true, stars: Rc::new(vec![]), map_bounds: Rc::default(), hover: None, code: Default::default(), release: None, updating: false, _poll: Task::ready(()),
+            scanning: true, stars: Rc::new(vec![]), map_bounds: Rc::default(), hover: None, code: Default::default(), now: Default::default(), work: Default::default(), show: Show::default(), release: None, updating: false, sure: false, _poll: Task::ready(()),
         };
         let first = session.or_else(|| deck.sessions.iter().find(|s| s.connected).or(deck.sessions.first()).map(|s| s.id.clone()));
         deck.choose_session(first, cx);
+        if !quick && deck.session.is_some() { deck.go(View::Now, cx); }
         if !hotkey_ok { deck.say(format!("{} is taken by another program. Choose another shortcut in Settings.", deck.cfg.hotkey), true, cx); }
         if deck.cfg.updates { deck.look_for_update(false, cx); }
         // Sessions and delivery change outside the app; look only while the window exists.
@@ -139,6 +148,8 @@ impl Deck {
     }
     fn install_update(&mut self, cx: &mut Context<Self>) {
         let Some(r) = self.release.clone().filter(|_| !self.updating) else { return };
+        let n = Self::running(cx);
+        if n > 0 { return self.say(format!("The update restarts Skill Deck and would end what runs in {n} of its terminals. Close them first."), true, cx); }
         self.updating = true;
         self.say(format!("Downloading {}. Skill Deck restarts by itself.", r.version), false, cx);
         cx.spawn(async move |this, cx| {
@@ -148,9 +159,12 @@ impl Deck {
     }
 
     fn sync(&mut self, sessions: Vec<Session>, cx: &mut Context<Self>) {
+        self.follow_index(cx);
+        self.launch_next(cx);
         let gone = self.session.as_ref().is_some_and(|i| !sessions.iter().any(|s| &s.id == i));
         let changed = sessions != self.sessions;
         self.sessions = sessions;
+        if self.view == View::Work && self.work.follow() { cx.notify(); }
         if gone || self.session.is_none() { let next = self.sessions.first().map(|s| s.id.clone()); if next != self.session { self.choose_session(next, cx); } }
         if self.read_delivery() || changed { cx.notify(); }
     }
@@ -159,19 +173,18 @@ impl Deck {
         let (q, d) = self.session.as_ref().map_or((vec![], None), |i| (core::queued(i).unwrap_or_default(), core::delivered(i)));
         let count = |d: &Option<Delivered>| d.as_ref().map(|d| (d.token.clone(), d.loaded.len()));
         let changed = q != self.queued || count(&d) != count(&self.delivered);
-        let touched = self.current().map(|s| core::touched(&s.id)).unwrap_or_default().iter().map(|p| p.to_lowercase()).collect::<std::collections::HashSet<_>>();
-        let changed = changed || touched != self.code.touched;
+        let changed = self.read_now() || changed;
         self.queued = q;
         self.delivered = d;
-        self.code.touched = touched;
         changed
     }
 
-    fn choose_session(&mut self, id: Option<String>, cx: &mut Context<Self>) {
+    pub fn choose_session(&mut self, id: Option<String>, cx: &mut Context<Self>) {
         self.session = id;
         self.read_delivery();
         self.code.focus = self.session.as_ref().and_then(|i| core::queued_focus(i)).unwrap_or_default();
-        if self.view == View::Code { self.show_code(cx); }
+        self.show = self.saved_show();
+        if matches!(self.view, View::Code | View::Now | View::Work) { self.show_code(cx); }
         // Start from what this session already has, so applying again never drops a skill silently.
         self.picked = if !self.queued.is_empty() { self.queued.clone() } else { self.delivered.iter().flat_map(|d| d.skills.iter().map(|s| s.id.clone())).collect() };
         let cwd = self.current().map(|s| s.cwd.clone()).unwrap_or_default();
@@ -200,7 +213,7 @@ impl Deck {
         }).detach();
     }
 
-    fn current(&self) -> Option<&Session> { self.sessions.iter().find(|s| Some(&s.id) == self.session.as_ref()) }
+    pub fn current(&self) -> Option<&Session> { self.sessions.iter().find(|s| Some(&s.id) == self.session.as_ref()) }
     fn skill(&self, id: &str) -> Option<&Skill> { self.skills.iter().find(|s| s.id == id) }
     fn at_cursor(&self) -> Option<&Skill> { self.rows.get(self.cursor).map(|i| &self.skills[*i]) }
 
@@ -213,13 +226,14 @@ impl Deck {
             _ => Stage::Selected,
         }
     }
+    pub fn saved_show(&self) -> Show { self.session.as_ref().and_then(|i| core::queued_show(i)).or(self.delivered.as_ref().map(|d| d.show)).unwrap_or_default() }
     /// The selection differs from what the session already has.
     fn dirty(&self) -> bool {
         let mut have = if !self.queued.is_empty() { self.queued.clone() } else { self.delivered.iter().flat_map(|d| d.skills.iter().map(|s| s.id.clone())).collect() };
         let mut want = self.picked.clone();
         have.sort();
         want.sort();
-        have != want || self.code.focus != self.session.as_ref().and_then(|i| core::queued_focus(i)).unwrap_or_default()
+        have != want || self.show != self.saved_show() || self.code.focus != self.session.as_ref().and_then(|i| core::queued_focus(i)).unwrap_or_default()
     }
 
     fn refresh(&mut self, cx: &mut Context<Self>) {
@@ -257,7 +271,8 @@ impl Deck {
     /// Built-in presets this computer has any skills for.
     fn ready_presets(&self) -> impl Iterator<Item = &'static (&'static str, &'static [&'static str])> + '_ { PRESETS.iter().filter(|(_, names)| !core::preset_ids(&self.skills, names).is_empty()) }
     pub fn query(&self) -> String { self.text.to_string() }
-    fn show_code(&mut self, cx: &mut Context<Self>) { if let Some(root) = self.code.chosen.clone().or_else(|| self.current().map(|s| core::working_root(&s.cwd, &core::touched(&s.id)))) { self.open_code(root, cx); } }
+    pub fn type_text(&mut self, t: &str, window: &mut Window, cx: &mut Context<Self>) { self.input.update(cx, |i, cx| i.set(t, window, cx)); }
+    pub fn show_code(&mut self, cx: &mut Context<Self>) { if let Some(root) = self.code.chosen.clone().or_else(|| self.current().map(|s| core::working_root(&s.cwd, &core::touched(&s.id)))) { self.open_code(root, cx); } }
 
     fn sources(&self) -> Vec<String> {
         let mut v: Vec<String> = self.skills.iter().map(|s| s.source.clone()).collect();
@@ -272,22 +287,24 @@ impl Deck {
         self.refresh(cx);
     }
 
-    fn go(&mut self, v: View, cx: &mut Context<Self>) {
+    pub fn go(&mut self, v: View, cx: &mut Context<Self>) {
         // A question about skills means nothing to the map of files, and the other way round.
         if (v == View::Code) != (self.view == View::Code) {
             self.text = Default::default();
-            self.input.update(cx, |i, cx| i.clear(if v == View::Code { "Find a file, function or folder" } else { SEARCH }, cx));
+            self.input.update(cx, |i, cx| i.clear(if v == View::Code { "Find a file, function or folder, or describe a task" } else { SEARCH }, cx));
         }
+        if v == View::Work { self.enter_work(cx); }
         self.view = v;
         self.cursor = 0;
         self.recording = false;
-        if self.view == View::Code { self.show_code(cx); self.refresh_code(cx); }
+        if matches!(self.view, View::Code | View::Now | View::Work) { self.show_code(cx); self.refresh_code(cx); }
         if self.view == View::Settings { self.autostart = win::starts_at_sign_in(); }
         self.list.scroll_to_item(0, ScrollStrategy::Top);
         self.refresh(cx);
     }
 
     fn move_by(&mut self, d: isize, cx: &mut Context<Self>) {
+        if let Some(p) = self.palette() { self.cursor = self.cursor.saturating_add_signed(d).min(p.len().saturating_sub(1)); return cx.notify(); }
         if self.view == View::Code { self.code.step(d); return cx.notify(); }
         if self.rows.is_empty() { return; }
         self.cursor = self.cursor.saturating_add_signed(d).min(self.rows.len() - 1);
@@ -306,7 +323,7 @@ impl Deck {
         cx.notify();
     }
 
-    fn toggle(&mut self, id: String, cx: &mut Context<Self>) {
+    pub fn toggle(&mut self, id: String, cx: &mut Context<Self>) {
         if let Some(i) = self.picked.iter().position(|p| *p == id) { self.picked.remove(i); }
         else {
             let Some(s) = self.skill(&id) else { return };
@@ -322,9 +339,11 @@ impl Deck {
     }
 
     fn enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.naming && let Some(p) = self.palette() { if let Some(i) = p.into_iter().nth(self.cursor) { self.run(i.act, window, cx); } return; }
         if self.naming {
             let name = self.text.trim().to_string();
             if name.is_empty() { return self.say("Type a name for the preset.", true, cx); }
+            if self.work.naming { self.stop_naming(window, cx); return self.save_recipe(name, cx); }
             let names = self.picked.iter().filter_map(|i| self.skill(i)).map(|s| s.name.clone()).collect();
             self.cfg.presets.insert(name.clone(), names);
             self.stop_naming(window, cx);
@@ -333,12 +352,18 @@ impl Deck {
         else if let Some(id) = self.at_cursor().map(|s| s.id.clone()) { self.toggle(id, cx); }
     }
 
+    pub fn name_recipe(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        (self.naming, self.work.naming) = (true, true);
+        self.input.update(cx, |i, cx| { i.placeholder = "Name this recipe, then press Enter".into(); i.set("", window, cx); });
+        window.focus(&self.input.focus_handle(cx), cx);
+        cx.notify();
+    }
     fn stop_naming(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.naming = false;
+        (self.naming, self.work.naming) = (false, false);
         self.input.update(cx, |i, cx| { i.placeholder = SEARCH.into(); i.set("", window, cx); });
     }
 
-    fn start_naming(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn start_naming(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.picked.is_empty() { return self.say("Select some skills first.", true, cx); }
         self.naming = true;
         self.input.update(cx, |i, cx| { i.placeholder = "Name this preset, then press Enter".into(); i.set("", window, cx); });
@@ -346,7 +371,7 @@ impl Deck {
         cx.notify();
     }
 
-    fn write_config(&mut self, ok: impl Into<SharedString>, cx: &mut Context<Self>) {
+    pub fn write_config(&mut self, ok: impl Into<SharedString>, cx: &mut Context<Self>) {
         match core::save("config.json", &self.cfg) { Ok(()) => self.say(ok, false, cx), Err(e) => self.say(format!("Could not save settings: {e}"), true, cx) }
     }
 
@@ -357,7 +382,7 @@ impl Deck {
         self.refresh(cx);
     }
 
-    fn apply(&mut self, cx: &mut Context<Self>) {
+    pub fn apply(&mut self, cx: &mut Context<Self>) {
         let s = self.current().cloned();
         if self.scope != Scope::All {
             match &s {
@@ -369,7 +394,7 @@ impl Deck {
         let picks: Vec<Pick> = self.picked.iter().filter_map(|i| self.skill(i)).map(Pick::from).collect();
         let (n, live) = (picks.len(), s.filter(|s| s.connected));
         let token = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis()).to_string();
-        if let Err(e) = core::queue(live.as_ref(), self.scope, &token, picks, self.code.focus.clone()) { return self.say(format!("Could not queue the selection: {e}"), true, cx); }
+        if let Err(e) = core::queue(live.as_ref(), self.scope, &token, picks, self.code.focus.clone(), self.show) { return self.say(format!("Could not queue the selection: {e}"), true, cx); }
         self.defaults = core::load("defaults.json");
         self.read_delivery();
         let files = self.code.focus.len();
@@ -416,9 +441,11 @@ impl Deck {
         self.choose_session(Some(id), cx);
     }
 
-    fn set_quick(&mut self, quick: bool, window: &mut Window, cx: &mut Context<Self>) {
+    /// The full window, without changing the view.
+    pub fn widen(&mut self, window: &mut Window, cx: &mut Context<Self>) { self.quick = false; window.resize(window_size(false)); cx.notify(); }
+    pub fn set_quick(&mut self, quick: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.quick = quick;
-        if quick { self.view = View::ForYou; self.refresh(cx); }
+        if quick { self.view = View::ForYou; self.refresh(cx); } else if self.session.is_some() { self.go(View::Now, cx); }
         window.resize(window_size(quick));
         cx.notify();
     }
@@ -440,12 +467,12 @@ impl Deck {
     pub fn target(&mut self, id: String, cx: &mut Context<Self>) { if self.sessions.iter().any(|s| s.id == id) { self.choose_session(Some(id), cx); } }
 }
 
-pub fn window_size(quick: bool) -> gpui::Size<Pixels> { if quick { size(px(720.), px(540.)) } else { size(px(1080.), px(680.)) } }
+pub fn window_size(quick: bool) -> gpui::Size<Pixels> { if quick { size(px(720.), px(540.)) } else { size(px(1240.), px(800.)) } }
 
 // ---- Pieces ----
 
 /// `claude-opus-5-6` as Opus 5.6, `sonnet[1m]` as Sonnet 1M.
-fn model_name(m: &str) -> String {
+pub fn model_name(m: &str) -> String {
     let (m, long) = m.strip_suffix("[1m]").map_or((m, ""), |m| (m, " 1M"));
     let mut p = m.trim_start_matches("claude-").split('-').filter(|p| p.len() < 8 || !p.bytes().all(|b| b.is_ascii_digit()));
     let family = p.next().unwrap_or("");
@@ -458,7 +485,7 @@ fn effort_name(e: &str) -> String {
     match e { "" => "Effort".into(), "xhigh" => "Extra high".into(), "default" => "Claude Code setting".into(), e => e.chars().take(1).flat_map(char::to_uppercase).chain(e.chars().skip(1)).collect() }
 }
 
-fn icon(code: &'static str, at: f32) -> Div { div().font_family(*ICONS).text_size(px(at)).line_height(px(at + 2.)).child(code) }
+pub fn icon(code: &'static str, at: f32) -> Div { div().font_family(*ICONS).text_size(px(at)).line_height(px(at + 2.)).child(code) }
 pub fn fact(k: &'static str, v: String) -> Div { div().flex().gap(px(10.)).text_size(px(12.)).child(div().w(px(64.)).flex_none().text_color(rgb(MUTED)).child(k)).child(div().flex_1().min_w_0().text_color(rgb(SOFT)).child(v)) }
 pub fn mono(s: impl Into<SharedString>) -> Div { div().font_family(*MONO).text_size(px(11.)).text_color(rgb(MUTED)).child(s.into()) }
 fn key(s: &'static str) -> Div { mono(s).px(px(5.)).py(px(1.)).rounded(px(4.)).bg(rgb(RAISED)).text_color(rgb(SOFT)) }
@@ -469,7 +496,7 @@ pub fn button(id: impl Into<gpui::ElementId>, label: impl Into<SharedString>) ->
     div().id(id).role(Role::Button).aria_label(label.into()).tab_stop(true).focusable().cursor_pointer().flex().items_center().justify_center().gap(px(6.)).px(px(12.)).h(px(30.)).rounded(px(7.))
         .text_size(px(13.)).border_1().border_color(rgba(0)).focus_visible(|s| s.border_color(rgb(AMBER)))
 }
-pub fn quiet(b: Stateful<Div>) -> Stateful<Div> { b.bg(rgb(RAISED)).text_color(rgb(IVORY)).hover(|s| s.bg(rgb(LINE))).active(|s| s.bg(rgb(PANEL))) }
+pub fn quiet(b: Stateful<Div>) -> Stateful<Div> { b.bg(rgb(RAISED)).text_color(rgb(IVORY)).hover(|s| s.bg(rgb(LINE))).active(|s| s.bg(rgb(SHEET))) }
 
 fn stage_look(s: Stage) -> (u32, &'static str) {
     match s { Stage::Selected => (ORANGE, "Selected"), Stage::Queued => (SOFT, "Queued"), Stage::Delivered => (IVORY, "Delivered"), Stage::Invoked => (AMBER, "Loaded") }
@@ -485,7 +512,7 @@ impl Deck {
     fn title_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let ctl = |id: &'static str, code, name: &'static str, area| div().id(id).role(Role::Button).aria_label(name).window_control_area(area).occlude().flex().items_center().justify_center().w(px(44.)).h_full()
             .text_color(rgb(MUTED)).hover(move |s| if id == "close" { s.bg(rgb(0xb3402a)).text_color(rgb(IVORY)) } else { s.bg(rgb(RAISED)).text_color(rgb(IVORY)) }).child(icon(code, 10.));
-        div().flex().items_center().h(px(38.)).flex_none().border_b_1().border_color(rgb(LINE))
+        div().flex().items_center().h(px(40.)).flex_none()
             .child(div().id("drag").window_control_area(WindowControlArea::Drag).flex().flex_1().items_center().gap(px(9.)).h_full().pl(px(14.))
                 // The mark: three leaning cards, the chosen one drawn out. Same geometry as assets/icon.py.
                 .child(canvas(|_, _, _| (), |b, _, window, _| for (x, y, c) in [(4.6, 0., IVORY), (6.6, 5., ORANGE), (0., 10., IVORY)] {
@@ -515,22 +542,25 @@ impl Deck {
 
     fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let count = |c: &str| self.skills.iter().filter(|s| s.category == c).count();
-        div().id("sidebar").role(Role::TabList).aria_label("Views").w(px(212.)).flex_none().flex().flex_col().bg(rgb(PANEL)).border_r_1().border_color(rgb(LINE))
-            .child(div().id("side-scroll").flex_1().overflow_y_scroll().px(px(10.)).py(px(12.)).flex().flex_col().gap(px(1.))
+        div().id("sidebar").role(Role::TabList).aria_label("Views").w(px(208.)).flex_none().flex().flex_col()
+            .child(div().id("side-scroll").flex_1().overflow_y_scroll().px(px(10.)).pt(px(4.)).pb(px(12.)).flex().flex_col().gap(px(1.))
+                .child(self.nav("v-now".into(), "\u{e9d9}", "Session", None, View::Now, cx))
+                .child(self.nav("v-code".into(), "\u{e943}", "Codebase", None, View::Code, cx))
+                .child(self.nav("v-work".into(), "\u{e756}", "Terminal", None, View::Work, cx))
+                .child(div().flex_none().h(px(18.)))
                 .child(self.nav("v-you".into(), "\u{e735}", "For this project", None, View::ForYou, cx))
                 .child(self.nav("v-pick".into(), "\u{e73e}", "Selected", Some(self.picked.len()), View::Picked, cx))
                 .child(self.nav("v-fav".into(), "\u{eb51}", "Favorites", Some(self.cfg.favorites.len()), View::Favorites, cx))
                 .child(self.nav("v-all".into(), "\u{e8fd}", "All skills", Some(self.skills.len()), View::All, cx))
                 .child(self.nav("v-pre".into(), "\u{e81e}", "Presets", Some(self.ready_presets().count() + self.cfg.presets.len()), View::Presets, cx))
-                .child(self.nav("v-code".into(), "\u{e943}", "Codebase", None, View::Code, cx))
                 .child(self.nav("v-map".into(), "\u{e909}", "Constellation", None, View::Map, cx))
-                .child(div().flex_none().h(px(1.)).mx(px(10.)).my(px(8.)).bg(rgb(LINE)))
+                .child(div().flex_none().h(px(18.)))
                 .children(CATEGORIES.map(|c| self.nav(format!("c-{c}").into(), "", c, Some(count(c)), View::Category(c), cx))))
-            .child(div().px(px(10.)).py(px(8.)).border_t_1().border_color(rgb(LINE)).child(self.nav("v-set".into(), "\u{e713}", "Settings", None, View::Settings, cx)))
+            .child(div().px(px(10.)).py(px(8.)).child(self.nav("v-set".into(), "\u{e713}", "Settings", None, View::Settings, cx)))
     }
 
     fn command_bar(&self) -> impl IntoElement {
-        div().flex().items_center().gap(px(12.)).h(px(56.)).flex_none().px(px(20.)).border_b_1().border_color(rgb(LINE)).text_size(px(16.))
+        div().flex().items_center().gap(px(12.)).h(px(58.)).flex_none().px(px(24.)).text_size(px(17.))
             .child(icon(if self.naming { "\u{e74e}" } else { "\u{e721}" }, 16.).text_color(rgb(if self.naming { AMBER } else { MUTED }))).child(div().flex_1().child(self.input.clone()))
             .when(self.scanning, |e| e.child(mono("scanning")))
     }
@@ -543,7 +573,7 @@ impl Deck {
     fn filters(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let picked_source = self.tags.iter().any(|t| !core::FILTERS.iter().any(|f| f.0 == t));
         let line = || div().flex().flex_wrap().items_center().gap(px(5.));
-        div().id("filters").role(Role::Group).aria_label("Filters").flex_none().flex().flex_col().gap(px(5.)).px(px(20.)).py(px(9.)).border_b_1().border_color(rgb(LINE))
+        div().id("filters").role(Role::Group).aria_label("Filters").flex_none().flex().flex_col().gap(px(5.)).px(px(24.)).pb(px(10.))
             .child(line().children(core::FILTERS.iter().map(|(n, _)| self.chip(format!("f-{n}").into(), n.to_string(), self.tags.iter().any(|t| t == n)).on_click(cx.listener(move |d, _, _, cx| d.tag(n.to_string(), cx)))))
                 .child(div().w(px(1.)).h(px(14.)).mx(px(3.)).bg(rgb(LINE)))
                 .child(self.chip("f-source".into(), "Source".into(), picked_source).aria_expanded(self.show_sources).child(icon(if self.show_sources { "\u{e70e}" } else { "\u{e70d}" }, 8.).ml(px(6.))).on_click(cx.listener(|d, _, _, cx| { d.show_sources = !d.show_sources; cx.notify() })))
@@ -602,13 +632,13 @@ impl Deck {
         let (title, hint) = if self.skills.is_empty() { ("No skills found yet", "Add a plugin in Claude Code, or put a skill folder in .claude\\skills in your user folder. It appears here by itself.") }
             else { ("What are you building?", "Describe it above to see the best skills, or start from a preset.") };
         div().flex_1().min_h_0().flex().flex_col()
-            .child(div().px(px(24.)).pt(px(20.)).pb(px(4.)).flex().flex_col().gap(px(2.)).child(div().font_family(*DISPLAY).font_weight(FontWeight::SEMIBOLD).text_size(px(20.)).child(title))
+            .child(div().px(px(24.)).pt(px(20.)).pb(px(4.)).flex().flex_col().gap(px(2.)).child(div().font_family(*DISPLAY).font_weight(FontWeight::SEMIBOLD).text_size(px(32.)).line_height(px(38.)).child(title))
                 .child(div().text_size(px(13.)).text_color(rgb(MUTED)).child(hint)))
             .child(self.presets(cx))
     }
 
     fn inspector(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let body = div().id("inspector").role(Role::Region).aria_label("Skill details").w(px(292.)).flex_none().border_l_1().border_color(rgb(LINE)).bg(rgb(PANEL));
+        let body = div().id("inspector").role(Role::Region).aria_label("Skill details").w(px(312.)).flex_none();
         let shown = if self.view == View::Map { self.hover.map(|i| &self.skills[i]).or(self.at_cursor()) } else { self.at_cursor() };
         let Some(s) = shown else { return body };
         let on = self.picked.contains(&s.id);
@@ -618,7 +648,7 @@ impl Deck {
         let steps = [Stage::Selected, Stage::Queued, Stage::Delivered, Stage::Invoked];
         body.flex().flex_col()
             .child(div().id("inspect-scroll").flex_1().min_h_0().overflow_y_scroll().p(px(20.)).flex().flex_col().gap(px(16.))
-                .child(div().flex().flex_col().gap(px(8.)).child(div().font_family(*DISPLAY).font_weight(FontWeight::SEMIBOLD).text_size(px(20.)).line_height(px(25.)).child(s.name.replace(':', ": ")))
+                .child(div().flex().flex_col().gap(px(8.)).child(div().font_family(*DISPLAY).font_weight(FontWeight::SEMIBOLD).text_size(px(26.)).line_height(px(30.)).child(s.name.replace(':', ": ")))
                     .when_some(self.advice.get(&s.id), |e, a| { let (c, n) = label_look(a.label); e.child(div().text_size(px(12.)).text_color(rgb(c)).child(format!("{n}. {}", a.why))) }))
                 .child(div().text_size(px(13.)).line_height(px(20.)).text_color(rgb(SOFT)).child(if s.description.is_empty() { "This skill has no description.".to_string() } else { s.description.chars().take(420).collect::<String>() + if s.description.chars().count() > 420 { "\u{2026}" } else { "" } }))
                 .child(div().flex().flex_col().gap(px(6.)).child(fact("Source", s.source.clone())).child(fact("Category", s.category.clone())).child(fact("Cost", format!("about {} tokens", tokens(s.tokens))))
@@ -629,7 +659,7 @@ impl Deck {
                     div().flex().items_center().gap(px(9.)).text_size(px(12.)).text_color(rgb(if done { IVORY } else { MUTED }))
                         .child(div().size(px(8.)).rounded_full().border_1().border_color(rgb(if done { c } else { MUTED })).when(done, |d| d.bg(rgb(c)))).child(n)
                 })))))
-            .child(div().flex().gap(px(8.)).p(px(16.)).border_t_1().border_color(rgb(LINE))
+            .child(div().flex().gap(px(8.)).p(px(20.))
                 .child(quiet(button("inspect-toggle", if on { "Remove from selection" } else { "Select skill" })).flex_1().child(if on { "Remove" } else { "Select" }).on_click(cx.listener(move |d, _, _, cx| d.toggle(a.clone(), cx))))
                 .child(quiet(button("inspect-fav", if fav { "Remove from favorites" } else { "Add to favorites" })).w(px(40.)).px(px(0.)).child(icon(if fav { "\u{eb52}" } else { "\u{eb51}" }, 14.).text_color(rgb(if fav { ORANGE } else { SOFT }))).on_click(cx.listener(move |d, _, _, cx| d.favorite(b.clone(), cx)))))
     }
@@ -672,7 +702,7 @@ impl Deck {
             .when_some(self.defaults.all.clone(), |e, v| e.child(line("Default for all projects", named(&v), quiet(button("clear-all", "Clear the default for all projects")).child("Clear").on_click(cx.listener(|d, _, _, cx| { d.defaults.all = None; d.write_defaults(cx) })).into_any_element())))
             .children(self.defaults.projects.iter().enumerate().map(|(i, (p, v))| { let k = p.clone(); line("Default for a project", format!("{p}: {}", named(v)), quiet(button(("clear", i), format!("Clear the default for {p}"))).child("Clear").on_click(cx.listener(move |d, _, _, cx| { d.defaults.projects.remove(&k); d.write_defaults(cx) })).into_any_element()) }))
             .child(line("Files", format!("Your skills, selections and code maps stay on this computer, in {}", core::data().display()), div().into_any_element()))
-            .child(line("Quit", "Closes Skill Deck completely. The shortcut stops working until you start it again.".into(), quiet(button("quit", "Quit Skill Deck")).child("Quit").on_click(|_, _, cx| cx.quit()).into_any_element()))
+            .child(line("Quit", "Closes Skill Deck completely. The shortcut stops working until you start it again.".into(), quiet(button("quit", "Quit Skill Deck")).child("Quit").on_click(cx.listener(|d, _, _, cx| { let n = Self::running(cx); if n > 0 && !std::mem::replace(&mut d.sure, true) { d.say(format!("{n} terminals are still running and would end. Press Quit again to end them."), true, cx) } else { cx.quit() } })).into_any_element()))
     }
     fn write_defaults(&mut self, cx: &mut Context<Self>) { match core::save("defaults.json", &self.defaults) { Ok(()) => self.say("Cleared.", false, cx), Err(e) => self.say(format!("Could not save: {e}"), true, cx) } }
 
@@ -681,8 +711,8 @@ impl Deck {
         let s = self.current();
         let dirty = self.dirty();
         let scopes = [(Scope::Prompt, "Next prompt"), (Scope::Session, "Session"), (Scope::Project, "Project"), (Scope::All, "All projects")];
-        div().flex_none().flex().flex_col().border_t_1().border_color(rgb(LINE)).bg(rgb(PANEL))
-            .child(div().flex().items_center().gap(px(8.)).h(px(44.)).px(px(16.)).overflow_hidden()
+        div().flex_none().flex().flex_col()
+            .child(div().flex().items_center().gap(px(8.)).h(px(40.)).px(px(18.)).overflow_hidden()
                 .map(|e| match &self.note {
                     Some((n, bad)) => e.child(div().id("note").role(Role::Status).aria_label(n.clone()).text_size(px(13.)).text_color(rgb(if *bad { RED } else { AMBER })).child(n.clone())),
                     None if self.show_models => e.child(div().flex_none().text_size(px(12.)).text_color(rgb(MUTED)).child("Also the default for new sessions"))
@@ -696,6 +726,8 @@ impl Deck {
                         }))),
                     None if !self.code.focus.is_empty() && (self.view == View::Code || self.picked.is_empty()) => e.child(div().flex_1().min_w_0().truncate().text_size(px(13.)).child(format!("Focus: {}", self.code.focus.iter().map(|p| p.trim_end_matches('/').rsplit('/').next().unwrap_or(p)).collect::<Vec<_>>().join(", ")))).child(quiet(button("clear-focus", "Clear the focus")).h(px(26.)).child("Clear").on_click(cx.listener(|d, _, _, cx| { d.code.focus.clear(); cx.notify() }))),
                     None if self.view == View::Code => e.child(div().text_size(px(13.)).text_color(rgb(MUTED)).child("Press Enter to make the highlighted file a focus for Claude.")),
+                    None if self.picked.is_empty() && self.view == View::Work => e.child(div().text_size(px(13.)).text_color(rgb(MUTED)).child("Terminals keep running when you close the window. Ctrl Shift T shows the next one.")),
+                    None if self.picked.is_empty() && self.view == View::Now => e.child(div().text_size(px(13.)).text_color(rgb(MUTED)).child("Ctrl K for every command. Drag the map to turn it, scroll to come closer.")),
                     None if self.picked.is_empty() => e.child(div().text_size(px(13.)).text_color(rgb(MUTED)).child("Nothing selected. Press Enter to select the highlighted skill.")),
                     None => e.child(div().flex_1().min_w_0().flex().gap(px(6.)).overflow_hidden().children(self.picked.iter().enumerate().filter_map(|(i, id)| {
                         let s = self.skill(id)?;
@@ -705,7 +737,7 @@ impl Deck {
                             .focus_visible(|s| s.border_color(rgb(AMBER))).hover(|s| s.bg(rgb(LINE))).text_size(px(12.)).child(div().size(px(6.)).rounded_full().bg(rgb(c))).child(s.name.rsplit(':').next().unwrap_or(&s.name).to_string()).on_click(cx.listener(move |d, _, _, cx| d.toggle(id.clone(), cx))))
                     }))).child(mono(format!("{} tokens", tokens(cost))).flex_none()),
                 }))
-            .child(div().flex().items_center().gap(px(10.)).h(px(52.)).px(px(16.)).border_t_1().border_color(rgb(LINE))
+            .child(div().flex().items_center().gap(px(10.)).h(px(48.)).px(px(12.)).pb(px(6.))
                 .child(div().id("session").role(Role::Button).aria_label(s.map_or("No session".to_string(), |s| format!("Session {}, in {}. Press to switch.", s.name, s.cwd.display()))).tab_stop(true).focusable().cursor_pointer().flex().items_center().gap(px(8.)).h(px(30.)).px(px(8.)).max_w(px(230.)).min_w_0().rounded(px(7.)).border_1().border_color(rgba(0))
                     .focus_visible(|s| s.border_color(rgb(AMBER))).hover(|s| s.bg(rgb(RAISED))).child(div().flex_none().size(px(7.)).rounded_full().map(|e| match s { Some(s) if s.connected => e.bg(rgb(AMBER)), _ => e.border_1().border_color(rgb(MUTED)) }))
                     .child(div().truncate().text_size(px(13.)).child(s.map_or("No open session".to_string(), |s| s.name.clone()))).when(self.sessions.len() > 1, |e| e.child(mono(format!("1/{}", self.sessions.len())).flex_none())).on_click(cx.listener(|d, _, _, cx| d.cycle_session(cx))))
@@ -714,7 +746,7 @@ impl Deck {
                 .when_some(s.filter(|s| !s.efforts.is_empty()), |e, s| e.child(self.chip("effort".into(), effort_name(&s.effort), self.show_effort).flex_none().aria_label(format!("Effort {}. Press to change.", if s.effort.is_empty() { "as set in Claude Code".into() } else { effort_name(&s.effort) })).aria_expanded(self.show_effort)
                     .child(icon(if self.show_effort { "\u{e70e}" } else { "\u{e70d}" }, 8.).ml(px(6.))).on_click(cx.listener(|d, _, _, cx| { d.show_effort = !d.show_effort; d.show_models = false; d.note = None; cx.notify() }))))
                 .child(div().flex_1())
-                .child(div().id("scope").role(Role::RadioGroup).aria_label("Apply to").flex().p(px(2.)).rounded(px(8.)).bg(rgb(BASE)).children(scopes.map(|(v, n)| {
+                .child(div().id("scope").role(Role::RadioGroup).aria_label("Apply to").flex().p(px(2.)).rounded(px(8.)).bg(rgb(SHEET)).children(scopes.map(|(v, n)| {
                     let on = self.scope == v;
                     div().id(n).role(Role::RadioButton).aria_label(n).aria_toggled(if on { Toggled::True } else { Toggled::False }).tab_stop(true).focusable().cursor_pointer().px(px(10.)).h(px(26.)).flex().items_center().rounded(px(6.)).border_1().border_color(rgba(0)).focus_visible(|s| s.border_color(rgb(AMBER)))
                         .text_size(px(12.)).text_color(rgb(if on { IVORY } else { MUTED })).when(on, |e| e.bg(rgb(RAISED))).when(!on, |e| e.hover(|s| s.text_color(rgb(IVORY)))).child(n).on_click(cx.listener(move |d, _, _, cx| { d.scope = v; cx.notify() }))
@@ -775,7 +807,7 @@ const CLUSTERS: [(f32, f32); 12] = [
 ];
 /// Cluster radius for `n` skills, in pixels.
 fn spread(n: f32) -> f32 { 5.2 * n.sqrt() }
-const SEARCH: &str = "Search skills, or describe what you are building";
+const SEARCH: &str = "Search skills or describe the work. @ sessions, # files, : symbols, > commands";
 fn stars(skills: &[Skill]) -> Vec<Star> {
     let mut n = [0f32; 13];
     skills.iter().enumerate().map(|(i, s)| {
@@ -795,17 +827,24 @@ fn stars(skills: &[Skill]) -> Vec<Star> {
 }
 
 impl Render for Deck {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let still = self.cfg.reduce_motion || cx.reduce_motion();
+        if matches!(self.view, View::Code | View::Now | View::Work) && self.code.tick(still) { window.request_animation_frame(); }
+        let palette = if self.naming { None } else { self.palette() };
+        let searching = palette.is_some();
         let root = div().id("deck").key_context("Deck").track_focus(&self.focus).size_full().flex().flex_col().bg(rgb(BASE)).text_color(rgb(IVORY)).font_family(*SANS)
             .on_action(cx.listener(|d, _: &Up, _, cx| d.move_by(-1, cx))).on_action(cx.listener(|d, _: &Down, _, cx| d.move_by(1, cx)))
             .on_action(cx.listener(|d, _: &PageUp, _, cx| d.move_by(-8, cx))).on_action(cx.listener(|d, _: &PageDown, _, cx| d.move_by(8, cx)))
-            .on_action(cx.listener(|d, _: &Toggle, w, cx| d.enter(w, cx))).on_action(cx.listener(|d, _: &Apply, _, cx| d.apply(cx)))
+            .on_action(cx.listener(|d, _: &Toggle, w, cx| if d.view == View::Work && d.work.composer.as_ref().is_some_and(|c| c.focus_handle(cx).is_focused(w)) { d.send(w, cx) } else { d.enter(w, cx) })).on_action(cx.listener(|d, _: &Apply, _, cx| d.apply(cx)))
             .on_action(cx.listener(|d, _: &Dismiss, w, cx| if d.naming { d.stop_naming(w, cx) } else if d.recording { d.recording = false; cx.notify() } else if !d.text.is_empty() { d.input.update(cx, |i, cx| i.set("", w, cx)) } else { w.remove_window() }))
             .on_action(cx.listener(|d, _: &Favorite, _, cx| if let Some(id) = d.at_cursor().map(|s| s.id.clone()) { d.favorite(id, cx) }))
             .on_action(cx.listener(|d, _: &SavePreset, w, cx| d.start_naming(w, cx))).on_action(cx.listener(|d, _: &Expand, w, cx| { let q = !d.quick; d.set_quick(q, w, cx) }))
             .on_action(cx.listener(|d, _: &Map, w, cx| { if d.quick { d.set_quick(false, w, cx) } let v = if d.view == View::Map { View::ForYou } else { View::Map }; d.go(v, cx) }))
             .on_action(cx.listener(|d, _: &Codebase, w, cx| { if d.quick { d.set_quick(false, w, cx) } d.go(View::Code, cx) }))
+            .on_action(cx.listener(|d, _: &Overview, w, cx| { if d.quick { d.set_quick(false, w, cx) } d.go(View::Now, cx) }))
+            .on_action(cx.listener(|d, _: &Terminals, w, cx| { if d.quick { d.widen(w, cx) } d.go(View::Work, cx) })).on_action(cx.listener(|d, _: &NextTab, _, cx| d.next_tab(cx)))
+            .on_action(cx.listener(|d, _: &Commands, w, cx| { d.type_text(">", w, cx); let f = d.input.focus_handle(cx); w.focus(&f, cx) }))
+            .on_action(cx.listener(|d, _: &Back, _, cx| d.travel(true, cx))).on_action(cx.listener(|d, _: &Ahead, _, cx| d.travel(false, cx)))
             .on_action(cx.listener(|d, _: &Preferences, w, cx| { if d.quick { d.set_quick(false, w, cx) } d.go(View::Settings, cx) }))
             .on_action(cx.listener(|d, _: &NextSession, _, cx| d.cycle_session(cx)))
             .on_action(cx.listener(|d, _: &NextScope, _, cx| { d.scope = match d.scope { Scope::Prompt => Scope::Session, Scope::Session => Scope::Project, Scope::Project => Scope::All, Scope::All => Scope::Prompt }; cx.notify() }))
@@ -815,11 +854,11 @@ impl Render for Deck {
             .child(self.title_bar(cx))
             .child(div().flex().flex_1().min_h_0()
                 .when(!self.quick, |e| e.child(self.sidebar(cx)))
-                .child(div().flex().flex_col().flex_1().min_w_0()
-                    .child(self.command_bar())
-                    .when(!matches!(self.view, View::Presets | View::Settings | View::Code), |e| e.child(self.filters(cx)))
-                    .child(match self.view { View::Presets => self.presets(cx).into_any_element(), View::Settings => self.settings(cx).into_any_element(), View::Map => self.map(cx).into_any_element(), View::Code => self.codebase(cx).into_any_element(), _ if self.blank() => self.start(cx).into_any_element(), _ => self.list(cx) }))
-                .when(!self.quick && !matches!(self.view, View::Presets | View::Settings | View::Code) && !self.rows.is_empty(), |e| e.child(self.inspector(cx))))
+                .child(div().flex().flex_1().min_w_0().min_h_0().mr(px(8.)).when(self.quick, |e| e.ml(px(8.))).bg(rgb(SHEET)).rounded(px(12.)).overflow_hidden().child(div().flex().flex_col().flex_1().min_w_0()
+                    .when(self.view != View::Work || searching || self.naming, |e| e.child(self.command_bar()))
+                    .when(palette.is_none() && !matches!(self.view, View::Presets | View::Settings | View::Code | View::Now | View::Work), |e| e.child(self.filters(cx)))
+                    .child(match self.view { _ if palette.is_some() => self.palette_list(palette.unwrap_or_default(), cx), View::Now => self.overview(cx).into_any_element(), View::Work => self.workspace(window, cx), View::Presets => self.presets(cx).into_any_element(), View::Settings => self.settings(cx).into_any_element(), View::Map => self.map(cx).into_any_element(), View::Code => self.codebase(cx).into_any_element(), _ if self.blank() => self.start(cx).into_any_element(), _ => self.list(cx) }))
+                .when(!self.quick && !searching && !matches!(self.view, View::Presets | View::Settings | View::Code | View::Now | View::Work) && !self.rows.is_empty(), |e| e.child(self.inspector(cx)))))
             .child(self.dock(cx));
         if still { root.into_any_element() } else { root.with_animation("open", Animation::new(Duration::from_millis(140)).with_easing(ease_out_quint()), |e, t| e.opacity(0.4 + 0.6 * t)).into_any_element() }
     }

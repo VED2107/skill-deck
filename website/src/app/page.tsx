@@ -14,6 +14,9 @@ import quick from "@/shots/quick.png";
 import select from "@/shots/select.png";
 import applied from "@/shots/applied.png";
 import collections from "@/shots/collections.png";
+import now from "@/shots/now.png";
+import talk from "@/shots/talk.png";
+import start from "@/shots/start.png";
 import measured from "@/data/measured.json";
 import bar from "@/shots/bar.png";
 import sessionA from "@/shots/session-a.png";
@@ -32,7 +35,7 @@ const MOVES: [string, string, string, StaticImageData, string][] = [
 // The cards behind the window, from the farthest to the nearest.
 const CARDS = ["release-notes", "auth-review", "api-errors", "write-first-test", "review-the-diff", "postgres-basics", "motion-tokens", "cinematic-hero", "type-director"];
 // The panes of the window, cut from one screenshot: title and search, sidebar, list, details, bottom bar.
-const PANES = ["inset(0 0 87% 0 round 10px 10px 0 0)", "inset(5.4% 80.4% 14.2% 0)", "inset(12.9% 27% 14.2% 19.6%)", "inset(5.4% 0 14.2% 73%)", "inset(85.8% 0 0 0 round 0 0 10px 10px)"];
+const PANES = ["inset(0 0 94.6% 0 round 10px 10px 0 0)", "inset(5.4% 83.5% 11.9% 0)", "inset(5.4% 26% 11.9% 16.5%)", "inset(5.4% 0 11.9% 74%)", "inset(88.1% 0 0 0 round 0 0 10px 10px)"];
 const WHERE: [string, string][] = [
   ["Your own skills", "Everything in Claude Code's skills folder."],
   ["Folders inside folders", "Collections you cloned into that folder. Claude Code does not load these by itself; Skill Deck finds each skill in them and tells Claude which file to read."],
@@ -42,8 +45,8 @@ const WHERE: [string, string][] = [
 ];
 
 export default async function Home() {
-  const now = await latest();
-  const ld = { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Skill Deck", applicationCategory: "DeveloperApplication", operatingSystem: "Windows 11", softwareVersion: now.version, datePublished: now.date, fileSize: megabytes(now.size), downloadUrl: DOWNLOAD, url: "https://skilldeck.snowbros.me", license: "https://opensource.org/license/mit", offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }, author: { "@type": "Person", name: "Ved Chauhan", url: "https://ved.snowbros.me" }, publisher: { "@type": "Organization", name: "Snowbros", url: "https://snowbros.me" } };
+  const newest = await latest();
+  const ld = { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Skill Deck", applicationCategory: "DeveloperApplication", operatingSystem: "Windows 11", softwareVersion: newest.version, datePublished: newest.date, fileSize: megabytes(newest.size), downloadUrl: DOWNLOAD, url: "https://skilldeck.snowbros.me", license: "https://opensource.org/license/mit", offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }, author: { "@type": "Person", name: "Ved Chauhan", url: "https://ved.snowbros.me" }, publisher: { "@type": "Organization", name: "Snowbros", url: "https://snowbros.me" } };
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
@@ -52,21 +55,21 @@ export default async function Home() {
 
       <section className="hero">
         <div className="hero-pin">
-          <h1 className="hero-title"><span>Every skill.</span><span>One shortcut.</span></h1>
+          <h1 className="hero-title"><span>See what</span><span>Claude sees.</span></h1>
           <div className="hero-copy">
-            <p className="lede max-w-[34ch] text-soft">Skill Deck is a Windows app that finds every Claude Code skill you have, and puts the right ones into the session you are working in.</p>
+            <p className="lede max-w-[34ch] text-soft">Skill Deck is a Windows app for Claude Code. It hands Claude the right skills and the right files, and shows you every session as it works.</p>
             <div className="mt-7 flex flex-wrap items-center gap-x-8 gap-y-4"><a href={DOWNLOAD} className="btn ml-2">Download for Windows</a><a href="#how" className="link min-h-11 content-center">See how it works</a></div>
             <div className="mt-9"><Shortcut /></div>
           </div>
           <div className="lean hero-back" aria-hidden="true" />
           <div className="pile"><div className="pile-x"><div className="pile-y">
             {CARDS.map((n, i) => <i key={n} aria-hidden="true" className="font-display" style={{ "--n": CARDS.length - i } as React.CSSProperties}><span>/{n}</span></i>)}
-            <Image src={recommend} alt="Skill Deck with the text “Build a cinematic portfolio with advanced interactions” and a ranked list of matching skills" priority sizes="(max-width: 767px) 94vw, 1180px" className="shot" />
+            <Image src={now} alt="Skill Deck following a session: the headline Changing DialogPopup.tsx above a map of the project, with the files Claude used joined by an amber line" priority sizes="(max-width: 767px) 94vw, 1180px" className="shot" />
           </div></div></div>
           <Light />
         </div>
       </section>
-      <p className="wrap pt-8 pb-14 text-[0.9375rem] text-soft">Version {now.version}, free and open source. Screenshots show a sample library.</p>
+      <p className="wrap pt-8 pb-14 text-[0.9375rem] text-soft">Version {newest.version}, free and open source. Screenshots show a sample library.</p>
 
       <Sort />
 
@@ -113,6 +116,15 @@ export default async function Home() {
       </section>
 
       <section className="relative overflow-clip pt-24 md:pt-32">
+        <div className="wrap grid items-end gap-6 md:grid-cols-[1.5fr_1fr]"><h2 data-rise className="giant">Any window.<br />One desk.</h2><p data-rise className="lede text-soft" style={{ "--i": 1 } as React.CSSProperties}>A session in your editor, in another terminal or started here: each is a tab you can read as a conversation. Write to it, stop it, change its model. Claude Code itself passes your words on; nothing is typed into another program.</p></div>
+        <div className="wrap mt-14"><Image loading="eager" fetchPriority="low" data-rise src={talk} alt="A session from another terminal shown as a conversation, with a message field, a stop button and the live map beside it" sizes="(max-width: 1280px) 92vw, 1180px" className="shot" /></div>
+        <div className="wrap grid items-center gap-x-14 gap-y-6 py-14 md:grid-cols-[1fr_1.4fr] md:py-24">
+          <div data-rise><h3>Start six, calmly</h3><p className="mt-4 max-w-[44ch] text-soft">Real terminals, inside the app. Choose project, model, skills and map once, and start up to six sessions. Each begins when the one before it is ready, in its own Git worktree if you like. Save the set-up as a recipe and share it: a recipe holds no paths, prompts or commands.</p></div>
+          <Image loading="eager" fetchPriority="low" data-rise src={start} alt="The start page: project, model, number of sessions, files, codebase map and a start button" sizes="(max-width: 768px) 92vw, 56vw" className="shot" />
+        </div>
+      </section>
+
+      <section className="relative overflow-clip pt-24 md:pt-32">
         <div className="wrap grid items-end gap-6 md:grid-cols-[1.2fr_1fr]"><h2 data-rise>Change the mind, mid-thought</h2><p data-rise className="lede text-soft" style={{ "--i": 1 } as React.CSSProperties}>Pick the model and how hard it thinks from the bar under your skills. Claude takes both at its next step. Nothing restarts, and nothing you were typing is lost.</p></div>
         <Dial />
         <div className="wrap grid items-center gap-x-14 gap-y-6 py-14 md:grid-cols-[1.4fr_1fr]">
@@ -127,9 +139,9 @@ export default async function Home() {
       </section>
 
       <section className="relative overflow-clip bg-panel pt-24 pb-24 md:pt-32 md:pb-32">
-        <div className="wrap pointer-events-none relative z-10 grid items-start gap-6 md:grid-cols-[1.5fr_1fr]"><h2 data-rise className="giant">Your code,<br />as a place.</h2><p data-rise className="lede text-soft" style={{ "--i": 1 } as React.CSSProperties}>Each point is a file, each cluster a folder, each line an import. In the app you mark a file or folder as the focus, and Claude starts there.</p></div>
+        <div className="wrap pointer-events-none relative z-10 grid items-start gap-6 md:grid-cols-[1.5fr_1fr]"><h2 data-rise className="giant">Your code,<br />as a place.</h2><p data-rise className="lede text-soft" style={{ "--i": 1 } as React.CSSProperties}>Each point is a file, each cluster a folder, each line an import. Turn the map on once, and every prompt goes to Claude with the few places that fit it.</p></div>
         <div className="lg:-mt-28"><CodeMap /></div>
-        <p className="wrap mt-2 max-w-[70ch] text-soft">Claude can ask the same map where something is defined and who imports it. The answer is paths and line numbers, never source text. Shown here: <a className="link" href="https://github.com/mui/base-ui">Base UI</a>, a public repository by MUI.</p>
+        <p className="wrap mt-2 max-w-[70ch] text-soft">The search runs on your PC, in a few milliseconds, without a model. Claude gets paths and line numbers, reads the right file first, and can ask who uses it or what a change would touch. In six questions about one project, Claude needed 26 steps without the map and 17 with it, and gave the same right answers. A small test, not a promise. Shown here: <a className="link" href="https://github.com/mui/base-ui">Base UI</a>, a public repository by MUI.</p>
       </section>
 
       <section className="light overflow-clip py-24 md:py-36">
@@ -143,8 +155,8 @@ export default async function Home() {
       <section id="download" className="cards-get relative overflow-clip py-24 md:py-32">
         <h2 data-rise className="wrap">Draw yours</h2>
         <div className="get-stack mt-14">
-          <p data-card><span>Version {now.version}<br />{day(now.date)}</span></p>
-          <a data-card href={DOWNLOAD}><span>Download <small>for Windows, {megabytes(now.size)}</small></span></a>
+          <p data-card><span>Version {newest.version}<br />{day(newest.date)}</span></p>
+          <a data-card href={DOWNLOAD}><span>Download <small>for Windows, {megabytes(newest.size)}</small></span></a>
           <p data-card><span>Your account only<br />No administrator rights</span></p>
         </div>
         <div className="wrap mt-14 flex flex-wrap items-start justify-between gap-x-14 gap-y-4"><p className="max-w-[58ch] text-soft">Needs 64-bit Windows and Claude Code. Tested on Windows 11. The installer is not code signed yet, so Windows will say the publisher is unknown.</p><Link href="/download" className="link min-h-11 content-center">Checksum and steps</Link></div>

@@ -114,9 +114,23 @@ low = lambda p: str(p).replace('\\', '/').lower()
 def rid(x): return x if ':' in x else low(C / 'skills' / x / 'SKILL.md')
 put(D / 'config.json', {'hotkey': 'Ctrl+Shift+K', 'favorites': [rid(x) for x in FAVORITES], 'presets': {k: [x.split('/')[-1] for x in v] for k, v in PRESETS.items()}, 'reduce_motion': False})
 code = pathlib.Path(sys.argv[3] if len(sys.argv) > 3 else H / 'base-ui').resolve(); touched = [str(code / x) for x in ('packages/react/src/dialog/root/DialogRoot.tsx', 'packages/react/src/dialog/store/DialogStore.ts', 'packages/react/src/utils/popups/index.ts')]
-for i, (name, cwd, st) in enumerate([('atlas-portfolio', atlas, 'idle'), ('harbor-api', harbor, 'busy'), ('base-ui', code, 'idle')]):
+for i, (name, cwd, st) in enumerate([('atlas-portfolio', atlas, 'idle'), ('harbor-api', harbor, 'busy'), ('base-ui', code, 'busy')]):
     k = f'00000000-0000-4000-8000-00000000000{i}'
     put(C / f'sessions/{i}.json', {'kind': 'interactive', 'pid': pid, 'sessionId': k, 'cwd': str(cwd), 'name': name, 'status': st, 'updatedAt': 9 - i})
-    put(D / f'sessions/{k}.json', {'id': k, 'model': ['opus', 'sonnet', 'sonnet'][i], 'models': ['default', 'opus', 'sonnet', 'haiku'], 'effort': ['high', 'medium', 'medium'][i], 'efforts': ['low', 'medium', 'high', 'xhigh', 'max']})
+    put(D / f'sessions/{k}.json', {'id': k, 'remote': True, 'model': ['opus', 'sonnet', 'sonnet'][i], 'models': ['default', 'opus', 'sonnet', 'haiku'], 'effort': ['high', 'medium', 'medium'][i], 'efforts': ['low', 'medium', 'high', 'xhigh', 'max']})
 put(D / 'touched/00000000-0000-4000-8000-000000000002.json', touched)
+# A working session on Base UI, made up: what Claude read and changed, its context, and a short conversation.
+import time
+k = '00000000-0000-4000-8000-000000000002'; now = int(time.time() * 1000) - 6000; R = 'packages/react/src/'; full = lambda *v: [(code / R / x).as_posix() for x in v]
+plan = [(540, 'hint', ['dialog/root/DialogRoot.tsx', 'dialog/popup/DialogPopup.tsx', 'dialog/store/DialogStore.ts', 'floating-ui-react/components/FloatingFocusManager.tsx']), (528, 'read', ['dialog/popup/DialogPopup.tsx']), (505, 'read', ['floating-ui-react/components/FloatingFocusManager.tsx']), (470, 'query', ['alert-dialog/root/AlertDialogRoot.tsx', 'drawer/root/DrawerRoot.tsx']), (455, 'read', ['alert-dialog/root/AlertDialogRoot.tsx']), (430, 'read', ['dialog/store/DialogStore.ts']),
+        (330, 'hint', ['dialog/root/DialogRoot.tsx', 'dialog/root/DialogRoot.test.tsx', 'menu/root/MenuRoot.tsx']), (310, 'read', ['dialog/root/DialogRoot.test.tsx']), (240, 'search', []), (190, 'read', ['menu/root/MenuRoot.tsx']), (120, 'edit', ['dialog/store/DialogStore.ts']), (60, 'query', ['dialog/popup/DialogPopup.test.tsx']), (40, 'read', ['dialog/popup/DialogPopup.test.tsx']), (4, 'edit', ['dialog/popup/DialogPopup.tsx'])]
+put(D / f'activity/{k}.json', [{'at': now - t * 1000, 'kind': kind, 'files': full(*f), 'root': code.as_posix(), **({'ms': 2.1, 'tokens': 160, 'symbols': 12, 'state': 'ready'} if kind in ('hint', 'query') else {}), **({'query': 'who closes the dialog'} if kind == 'query' else {})} for t, kind, f in plan if all((code / R / x).exists() for x in f)])
+put(D / 'codebase.json', {'projects': {code.as_posix().lower(): 'first'}})
+put(D / f'context/{k}.json', {'at': now, 'tokens': 61200, 'window': 200000, 'rows': [{'name': n, 'tokens': v, 'kind': 'used'} for n, v in (('Messages', 34100), ('System tools', 14100), ('Skills', 5200), ('System prompt', 4200), ('Memory files', 3600))]})
+put(D / f'listing/{k}.json', {'show': 'standard', 'before': 5200, 'after': 5200, 'all': 65, 'kept': 65, 'shortened': 0, 'hidden': 0, 'at': now})
+say = lambda who, *parts: json.dumps({'type': who, 'message': {'role': who, 'content': list(parts)}}, separators=(',', ':')); text = lambda t: {'type': 'text', 'text': t}; use = lambda n, **a: {'type': 'tool_use', 'id': n, 'name': n, 'input': a}
+put(C / f'projects/demo/{k}.jsonl', '\n'.join([say('user', text('When a dialog closes, focus should go back to the button that opened it. In nested dialogs it does not.')),
+    say('assistant', use('Read', file_path='DialogPopup.tsx')), say('assistant', use('Read', file_path='FloatingFocusManager.tsx')), say('assistant', use('mcp__skill-deck__codebase_map', query='who closes the dialog')),
+    say('assistant', text('Found it. `DialogPopup` hands focus back when it closes, but a **nested dialog closes after its parent**. By then the button it remembers is gone.\n\n- The parent should keep the button that opened the first dialog\n- A nested dialog should ask its parent before it moves focus')),
+    say('user', text('Do that, and add a test.')), say('assistant', use('Read', file_path='DialogRoot.test.tsx')), say('assistant', use('Edit', file_path='DialogStore.ts')), say('assistant', use('Bash', description='Run the dialog tests')), say('assistant', use('Edit', file_path='DialogPopup.tsx'))]) + '\n')
 print(len(rows), 'skills')

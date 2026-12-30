@@ -18,7 +18,7 @@ fn run(program: &Path, args: &[&str]) -> Result<(), String> {
     Err(format!("{} {}\n{}{}", program.display(), args.join(" "), String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)))
 }
 /// Claude Code's program: on the PATH, in an npm folder on the PATH, or where its own installer puts it.
-fn claude() -> Result<PathBuf, String> {
+pub fn claude() -> Result<PathBuf, String> {
     let npm = |d: PathBuf| d.join("node_modules/@anthropic-ai/claude-code/bin/claude.exe");
     let path = env::var_os("PATH").unwrap_or_default();
     env::split_paths(&path).flat_map(|d| [d.join("claude.exe"), npm(d)]).chain([home().join(".local/bin/claude.exe"), npm(home().join("AppData/Roaming/npm"))])
@@ -74,7 +74,7 @@ pub fn uninstall(everything: bool) -> Result<(), String> {
     let _ = run(Path::new("reg"), &["delete", APPS, "/f"]);
     let dir = data();
     stop(&dir.join("skill-deck.exe"));
-    for d in ["bridge", "sessions", "queue", "state", "model", "effort", "touched", "graphs", "update"] { let _ = fs::remove_dir_all(dir.join(d)); }
+    for d in ["bridge", "sessions", "queue", "state", "model", "effort", "touched", "graphs", "say", "activity", "listing", "context", "update"] { let _ = fs::remove_dir_all(dir.join(d)); }
     for f in ["index.json", "open.txt", "update.json", "setup-error.txt", "skill-deck.old.exe"] { let _ = fs::remove_file(dir.join(f)); }
     if everything { for f in ["config.json", "defaults.json"] { let _ = fs::remove_file(dir.join(f)); } }
     // A program cannot delete its own file, so a short-lived shell does it after this process ends.

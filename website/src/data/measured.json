@@ -2,11 +2,11 @@
   "rows": [
     [
       "Start until the window is there",
-      "0.4 s"
+      "0.3 s"
     ],
     [
       "Shortcut until the window is there",
-      "12 ms"
+      "15 ms"
     ],
     [
       "Memory while waiting in the background",
@@ -18,7 +18,11 @@
     ],
     [
       "Size of the download",
-      "11.7 MB"
+      "13.5 MB"
+    ],
+    [
+      "Finding files in a project of 3,000",
+      "2 ms"
     ]
   ]
 }

@@ -19,8 +19,8 @@ export function Article({ path, title, lede, art, wide, children }: { path: stri
 export function Stays() {
   return (
     <div className="stays">
-      <div data-rise><h3>Stays on your PC</h3><p>Finding, searching and ranking skills. The code map. Favorites, presets and history. No account, no analytics, no crash reports.</p></div>
-      <div data-rise style={{ "--i": 1 } as React.CSSProperties}><h3>Goes to Claude</h3><p>The skills you apply, by name or file path, and the files you mark as the focus. Claude Code sends them as part of your own session.</p></div>
+      <div data-rise><h3>Stays on your PC</h3><p>Finding, searching and ranking skills. The code map. Conversations you read in the app. Favorites, presets and history. No account, no analytics, no crash reports.</p></div>
+      <div data-rise style={{ "--i": 1 } as React.CSSProperties}><h3>Goes to Claude</h3><p>The skills you apply, the messages you send, and paths and line numbers from the codebase map. Claude Code sends them as part of your own session.</p></div>
       <div data-rise style={{ "--i": 2 } as React.CSSProperties}><h3>Goes to GitHub</h3><p>Once a day, a request for the newest version number. Settings can turn it off.</p></div>
     </div>
   );

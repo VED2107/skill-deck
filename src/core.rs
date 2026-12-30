@@ -237,7 +237,7 @@ pub fn discover(project: Option<&Path>) -> Vec<Skill> {
 // ---- Sessions ----
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Session { pub id: String, pub name: String, pub cwd: PathBuf, pub status: String, pub updated: u64, pub connected: bool, pub model: String, pub models: Vec<String>, pub effort: String, pub effort_picked: bool, pub efforts: Vec<String> }
+pub struct Session { pub id: String, pub name: String, pub cwd: PathBuf, pub status: String, pub updated: u64, pub connected: bool, pub model: String, pub models: Vec<String>, pub effort: String, pub effort_picked: bool, pub efforts: Vec<String>, pub pid: u32, /** Its bridge takes messages from here. */ pub remote: bool }
 
 /// Live interactive sessions, most recently used first. Claude Code records them itself; `connected` ones have the bridge.
 pub fn sessions(alive: impl Fn(u32) -> bool) -> Vec<Session> {
@@ -257,9 +257,10 @@ pub fn sessions(alive: impl Fn(u32) -> bool) -> Vec<Session> {
                 effort_picked: bridge["picked"].is_string(),
                 efforts: bridge["efforts"].as_array().into_iter().flatten().filter_map(|m| m.as_str()).map(|m| clean(m, 20)).collect(),
                 name: clean(v["name"].as_str().unwrap_or(&folder), 60), cwd,
+                pid: v["pid"].as_u64().unwrap_or(0) as u32,
                 status: v["status"].as_str().unwrap_or("idle").into(),
                 updated: v["promptedAt"].as_u64().or(v["updatedAt"].as_u64()).unwrap_or(0),
-                connected: bridge.is_object(), id,
+                connected: bridge.is_object(), remote: bridge["remote"] == true, id,
             })
         }).collect();
     out.sort_by_key(|s| std::cmp::Reverse(s.updated));
@@ -277,6 +278,11 @@ fn safe_id(id: &str) -> bool {
 #[serde(rename_all = "lowercase")]
 pub enum Scope { Prompt, Session, Project, All }
 
+/// What Claude is told about the skills that were not picked: everything, only their names, or nothing.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Show { #[default] Standard, Focused, Isolated }
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Pick { pub id: String, pub name: String, pub path: String, pub native: bool }
 impl From<&Skill> for Pick {
@@ -285,12 +291,12 @@ impl From<&Skill> for Pick {
     }
 }
 #[derive(Serialize, Deserialize)]
-struct Queue { token: String, scope: Scope, skills: Vec<Pick>, #[serde(default)] focus: Vec<String> }
+struct Queue { token: String, scope: Scope, skills: Vec<Pick>, #[serde(default)] focus: Vec<String>, #[serde(default)] show: Show }
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Defaults { #[serde(default, skip_serializing_if = "Option::is_none")] pub all: Option<Vec<Pick>>, #[serde(default)] pub projects: BTreeMap<String, Vec<Pick>> }
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct Delivered { pub token: String, pub skills: Vec<Pick>, pub loaded: Vec<Loaded> }
+pub struct Delivered { pub show: Show, pub token: String, pub skills: Vec<Pick>, pub loaded: Vec<Loaded> }
 #[derive(Clone, Debug, Deserialize)]
 pub struct Loaded { pub id: String }
 
@@ -299,11 +305,14 @@ pub fn load<T: DeserializeOwned + Default>(name: &str) -> T {
 }
 /// Write beside the target, then rename, so a reader never sees half a file.
 pub fn save(name: &str, v: &impl Serialize) -> io::Result<()> {
-    let p = data().join(name);
+    write(&data().join(name), &serde_json::to_vec_pretty(v)?)
+}
+pub fn write(p: &Path, bytes: &[u8]) -> io::Result<()> {
     fs::create_dir_all(p.parent().unwrap())?;
-    let tmp = p.with_extension("tmp");
-    fs::write(&tmp, serde_json::to_vec_pretty(v)?)?;
-    fs::rename(tmp, p)
+    // Several copies of the program can write the same file.
+    let tmp = p.with_extension(format!("{}.tmp", std::process::id()));
+    fs::write(&tmp, bytes)?;
+    fs::rename(&tmp, p).inspect_err(|_| { let _ = fs::remove_file(&tmp); })
 }
 
 /// How hard Claude thinks in one session: a level the bridge listed, or `default` for Claude Code's own setting.
@@ -312,7 +321,7 @@ pub fn set_effort(s: &Session, effort: &str) -> io::Result<()> { save(&format!("
 pub fn set_model(s: &Session, model: &str) -> io::Result<()> { save(&format!("model/{}.json", s.id), &serde_json::json!({ "model": model })) }
 
 /// Queue a selection. Prompt and session scopes reach one session; the others also become a default for later sessions.
-pub fn queue(session: Option<&Session>, scope: Scope, token: &str, skills: Vec<Pick>, focus: Vec<String>) -> io::Result<()> {
+pub fn queue(session: Option<&Session>, scope: Scope, token: &str, skills: Vec<Pick>, focus: Vec<String>, show: Show) -> io::Result<()> {
     if matches!(scope, Scope::Project | Scope::All) {
         let mut d: Defaults = load("defaults.json");
         let some = !skills.is_empty();
@@ -329,8 +338,16 @@ pub fn queue(session: Option<&Session>, scope: Scope, token: &str, skills: Vec<P
         return if scope == Scope::All { Ok(()) } else { Err(io::Error::other("No connected session")) };
     };
     let scope = if scope == Scope::Prompt { scope } else { Scope::Session };
-    save(&format!("queue/{}.json", s.id), &Queue { token: token.into(), scope, skills, focus })
+    save(&format!("queue/{}.json", s.id), &Queue { token: token.into(), scope, skills, focus, show })
 }
+/// Give a session a message, or stop its turn with `None`. Its bridge takes the file within a second, and ignores an old one.
+pub fn say(id: &str, text: Option<&str>) -> io::Result<()> {
+    if !safe_id(id) { return Err(io::Error::other("not a session")); }
+    let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+    save(&format!("say/{id}.json"), &serde_json::json!({ "text": text.map(|t| t.chars().take(20_000).collect::<String>()), "stop": text.is_none(), "at": at }))
+}
+/// A selection for a session that is about to start under this id.
+pub fn queue_new(id: &str, skills: Vec<Pick>, focus: Vec<String>, show: Show) -> io::Result<()> { save(&format!("queue/{id}.json"), &Queue { token: "start".into(), scope: Scope::Session, skills, focus, show }) }
 /// Ids waiting for the session's next prompt.
 pub fn queued(id: &str) -> Option<Vec<String>> {
     let v = json(&data().join(format!("queue/{id}.json")));
@@ -339,6 +356,7 @@ pub fn queued(id: &str) -> Option<Vec<String>> {
 pub fn queued_focus(id: &str) -> Option<Vec<String>> {
     Some(json(&data().join(format!("queue/{id}.json")))["focus"].as_array()?.iter().filter_map(|s| s.as_str().map(Into::into)).collect())
 }
+pub fn queued_show(id: &str) -> Option<Show> { serde_json::from_value(json(&data().join(format!("queue/{id}.json")))["show"].clone()).ok() }
 /// Files Claude read or changed in a session, oldest first, with forward slashes. The bridge records them.
 pub fn touched(id: &str) -> Vec<String> {
     json(&data().join(format!("touched/{id}.json"))).as_array().into_iter().flatten().filter_map(|p| p.as_str()).map(|p| p.replace('\\', "/")).collect()
@@ -536,9 +554,9 @@ pub fn preset_ids(skills: &[Skill], names: &[impl AsRef<str>]) -> Vec<String> {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
-pub struct Config { pub hotkey: String, pub favorites: Vec<String>, pub presets: BTreeMap<String, Vec<String>>, pub reduce_motion: bool, pub updates: bool }
+pub struct Config { pub hotkey: String, pub favorites: Vec<String>, pub presets: BTreeMap<String, Vec<String>>, pub reduce_motion: bool, pub updates: bool, /** Projects the app started sessions in, newest first. */ pub folders: Vec<String>, /** Longest wait between two starts, in seconds. */ pub launch_gap: u64 }
 impl Default for Config {
-    fn default() -> Self { Config { hotkey: "Ctrl+Shift+K".into(), favorites: vec![], presets: BTreeMap::new(), reduce_motion: false, updates: true } }
+    fn default() -> Self { Config { hotkey: "Ctrl+Shift+K".into(), favorites: vec![], presets: BTreeMap::new(), reduce_motion: false, updates: true, folders: vec![], launch_gap: 20 } }
 }
 
 #[cfg(test)]

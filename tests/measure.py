@@ -19,7 +19,7 @@ def wait(pid, want, limit=10):
     while bool(window(pid)) != want:
         if time.perf_counter() - t > limit: raise SystemExit('no window')
         time.sleep(.002)
-D = tempfile.mkdtemp(); open(D + '/config.json', 'w').write('{"hotkey":"Ctrl+Alt+Shift+F11","updates":false}')
+D = tempfile.mkdtemp(); open(D + '/config.json', 'w').write('{"hotkey":"Ctrl+Alt+Shift+F9","updates":false}')
 env = os.environ | {'SKILL_DECK_DATA': D, 'SKILL_DECK_INSTANCE': 'measure'}; start, again, opened, back = [], [], [], []
 for i in range(9):
     t = time.perf_counter(); p = subprocess.Popen([EXE], env=env); wait(p.pid, True); start.append((time.perf_counter() - t) * 1e3); time.sleep(1.2)
@@ -27,10 +27,10 @@ for i in range(9):
     p.kill(); p.wait(); time.sleep(.3)
 p = subprocess.Popen([EXE, '--background'], env=env); time.sleep(2.5); back = mem(p.pid)
 for _ in range(9):
-    # The hotkey itself, sent to the running copy: 11 is F11.
-    for v in (0x11, 0x12, 0x10, 0x7A): u.keybd_event(v, 0, 0, 0)
+    # The hotkey itself, sent to the running copy: 0x78 is F9.
+    for v in (0x11, 0x12, 0x10, 0x78): u.keybd_event(v, 0, 0, 0)
     t = time.perf_counter()
-    for v in (0x7A, 0x10, 0x12, 0x11): u.keybd_event(v, 0, 2, 0)
+    for v in (0x78, 0x10, 0x12, 0x11): u.keybd_event(v, 0, 2, 0)
     wait(p.pid, True); again.append((time.perf_counter() - t) * 1e3); time.sleep(.6)
     for h in window(p.pid): u.PostMessageW(h, 0x10, 0, 0)
     wait(p.pid, False); time.sleep(.3)

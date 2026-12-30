@@ -2,12 +2,21 @@
 //! Skill Deck: choose Claude Code skills in a native window. The bridge plugin in `bridge/` delivers them.
 mod code;
 mod core;
+mod find;
 mod graph;
 mod input;
+mod live;
+mod now;
+mod parse;
+mod serve;
 mod setup;
+mod talk;
+mod term;
 mod ui;
 mod update;
+mod watch;
 mod win;
+mod work;
 
 use gpui::{App, Bounds, QuitMode, TitlebarOptions, WindowBounds, WindowHandle, WindowOptions, prelude::*, px, size};
 use std::{cell::Cell, env, fs, rc::Rc};
@@ -48,13 +57,13 @@ fn report(r: Result<String, String>, quiet: bool) {
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     let session = args.iter().position(|a| a == "--session").and_then(|i| args.get(i + 1)).cloned();
-    // `--map <folder> <words>`: the bridge's lookup tool. Prints and ends; no window.
-    if let Some(i) = args.iter().position(|a| a == "--map") {
-        use std::io::Write;
-        let root = core::project_root(std::path::Path::new(args.get(i + 1).map_or(".", |s| s)));
-        let _ = std::io::stdout().write_all(graph::open(&root).answer(args.get(i + 2).map_or("", |s| s)).as_bytes());
-        return;
-    }
+    // `--serve`: the bridge's lookup process. No window; it ends with the session.
+    if args.first().is_some_and(|a| a == "--serve") { return serve::run(); }
+    // Sessions that started before an update still ask the way version 1 did.
+    if args.first().is_some_and(|a| a == "--map") { return println!("Skill Deck was updated. Restart this session to use the codebase map; use Grep and Glob until then."); }
+    // `/deck` starts this program from inside a session. What ties it to that session must not reach the terminals opened here.
+    // Safe: nothing else runs yet.
+    for k in env::vars_os().map(|x| x.0).filter(|k| { let k = k.to_string_lossy(); k == "CLAUDECODE" || k == "CLAUDE_PID" || k == "CLAUDE_EFFORT" || ["SESSION", "MESSAGING", "CHILD", "ENTRYPOINT", "EXECPATH", "STARTER", "SSE_PORT"].iter().any(|w| k.starts_with(&format!("CLAUDE_CODE_{w}"))) }).collect::<Vec<_>>() { unsafe { env::remove_var(k) } }
     // The installer is this same program under another name.
     let named_setup = env::current_exe().is_ok_and(|p| p.file_stem().is_some_and(|n| n.to_string_lossy().to_lowercase().contains("setup")));
     let quiet = args.iter().any(|a| a == "--quiet");
@@ -88,6 +97,7 @@ fn main() {
     gpui_platform::application().run(move |cx: &mut App| {
         cx.set_quit_mode(QuitMode::Explicit);
         ui::bind(cx);
+        term::listen(cx);
         let slot: Open = Rc::default();
         if !background { show(&slot, session.is_some(), session, true, cx); }
         cx.spawn(async move |cx| {

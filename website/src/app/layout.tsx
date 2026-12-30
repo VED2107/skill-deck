@@ -8,13 +8,13 @@ import "./globals.css";
 const archivo = localFont({ src: "./archivo-latin.woff2", variable: "--font-archivo", weight: "100 900", declarations: [{ prop: "font-stretch", value: "62% 125%" }], display: "swap" });
 const geist = localFont({ src: "./geist-latin.woff2", variable: "--font-geist", weight: "100 900", display: "swap" });
 
-const description = "A free Windows app that finds every Claude Code skill you have installed, suggests the right ones for the task, and applies them to the session you are working in.";
+const description = "A free Windows app for Claude Code: every session in one place, a live map of the files Claude uses, and the right skills with one shortcut.";
 export const metadata: Metadata = {
   metadataBase: new URL("https://skilldeck.snowbros.me"),
-  title: { default: "Skill Deck: every Claude Code skill, one shortcut", template: "%s | Skill Deck" },
+  title: { default: "Skill Deck: see what Claude Code sees", template: "%s | Skill Deck" },
   description,
-  openGraph: { type: "website", siteName: "Skill Deck", url: "/", title: "Every skill. One shortcut.", description },
-  twitter: { card: "summary_large_image", title: "Every skill. One shortcut.", description },
+  openGraph: { type: "website", siteName: "Skill Deck", url: "/", title: "See what Claude sees.", description },
+  twitter: { card: "summary_large_image", title: "See what Claude sees.", description },
 };
 export const viewport: Viewport = { themeColor: "#161412", colorScheme: "dark light" };
 
