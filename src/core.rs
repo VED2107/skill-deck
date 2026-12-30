@@ -299,11 +299,14 @@ pub fn load<T: DeserializeOwned + Default>(name: &str) -> T {
 }
 /// Write beside the target, then rename, so a reader never sees half a file.
 pub fn save(name: &str, v: &impl Serialize) -> io::Result<()> {
-    let p = data().join(name);
+    write(&data().join(name), &serde_json::to_vec_pretty(v)?)
+}
+pub fn write(p: &Path, bytes: &[u8]) -> io::Result<()> {
     fs::create_dir_all(p.parent().unwrap())?;
-    let tmp = p.with_extension("tmp");
-    fs::write(&tmp, serde_json::to_vec_pretty(v)?)?;
-    fs::rename(tmp, p)
+    // Several copies of the program can write the same file.
+    let tmp = p.with_extension(format!("{}.tmp", std::process::id()));
+    fs::write(&tmp, bytes)?;
+    fs::rename(&tmp, p).inspect_err(|_| { let _ = fs::remove_file(&tmp); })
 }
 
 /// How hard Claude thinks in one session: a level the bridge listed, or `default` for Claude Code's own setting.
