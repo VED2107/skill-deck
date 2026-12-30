@@ -25,7 +25,9 @@ SKILL_DECK_HOME=C:/skill-deck-demo/home SKILL_DECK_DATA=C:/skill-deck-demo/data 
 | Path | What it holds |
 |---|---|
 | `src/core.rs` | Finds skills, ranks them, writes the selection |
-| `src/graph.rs`, `src/code.rs` | The codebase map: parsing and layout, then the view |
+| `src/parse.rs`, `src/graph.rs`, `src/find.rs`, `src/serve.rs` | The codebase map: reading, index, search, and the process sessions ask |
+| `src/code.rs`, `src/now.rs` | The map on screen, the Session view |
+| `src/term.rs`, `src/talk.rs`, `src/work.rs` | Terminals, conversations, starts and recipes |
 | `src/ui.rs`, `src/input.rs` | The window |
 | `src/setup.rs`, `src/update.rs`, `src/win.rs` | Install, updates, Windows calls |
 | `bridge/` | The Claude Code plugin that connects sessions |
@@ -37,8 +39,8 @@ SKILL_DECK_HOME=C:/skill-deck-demo/home SKILL_DECK_DATA=C:/skill-deck-demo/data 
 ## Rules the app keeps
 
 - Skill files are untrusted text. They are read, never run.
-- The app never types, submits or interrupts anything in Claude Code.
-- Nothing about the user's skills, prompts or code leaves the PC.
+- A message or a stop reaches a session only when the user presses Send or Stop, and only through Claude Code's plugin interface. The app never sends keys to another program.
+- The app itself sends nothing about the user's skills, prompts or code anywhere. Prompts, answers and terminal contents are not written down.
 - No administrator rights.
 
 ## Pull requests

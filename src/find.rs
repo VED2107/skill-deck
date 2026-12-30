@@ -143,7 +143,7 @@ impl Finder {
             let mut by: HashMap<usize, f32> = HashMap::new();
             for (n, line) in text.lines().enumerate().filter(|(_, l)| l.len() < 1000) {
                 let w: f32 = line.split(|c: char| !c.is_alphanumeric()).filter(|w| w.len() > 2).flat_map(pieces).map(|w| weigh(hash(&stem(w)))).sum();
-                if w > 0. && let Some(s) = f.symbols.iter().enumerate().filter(|(_, s)| s.line <= n as u32 + 1 && n as u32 + 1 <= s.end).min_by_key(|(_, s)| s.end - s.line) { *by.entry(s.0).or_default() += w; }
+                if w > 0. && let Some(s) = f.symbols.iter().enumerate().filter(|(_, s)| s.line <= n as u32 + 1 && (n as u32) < s.end).min_by_key(|(_, s)| s.end - s.line) { *by.entry(s.0).or_default() += w; }
             }
             v = by.into_iter().map(|(i, w)| (w / (1. + (f.symbols[i].end - f.symbols[i].line) as f32 / 80.), &f.symbols[i])).collect();
         }

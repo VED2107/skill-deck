@@ -77,7 +77,7 @@ fn speed(repo: &str) {
     let refs = many(&|n| { std::hint::black_box(f.answer(&g, "refs", n, &near, 8, 2400)); });
     let hub = (0..g.files.len()).max_by_key(|i| f.used_by[*i].len()).unwrap();
     let t = Instant::now(); let hit = f.impact(hub, 3).len(); let impact = ms(t);
-    let one = g.files.iter().find(|f| f.role == Role::Source && f.lines > 50).unwrap().path.clone();
+    let one = g.files.iter().find(|f| f.role == Role::Source && f.lines > 9).unwrap().path.clone();
     let i = g.index(&one).unwrap(); g.files[i].stamp.1 += 1;
     let t = Instant::now(); assert!(g.update(&[one])); let update = ms(t);
     let t = Instant::now(); let places = g.layout().0.len(); let layout = ms(t);

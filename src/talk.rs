@@ -126,7 +126,7 @@ fn answer(s: &str) -> Vec<AnyElement> {
             } else if p.lines().all(|l| l.trim_start().starts_with(['-', '*', '+']) || l.trim_start().split_once(". ").is_some_and(|x| x.0.parse::<u8>().is_ok()) || l.starts_with("  ")) {
                 out.push(div().flex().flex_col().gap(px(4.)).children(p.lines().map(|l| {
                     let t = l.trim_start();
-                    let (dot, t) = match t.split_once(' ') { Some((d, r)) if matches!(d, "-" | "*" | "+") => ("\u{2022}".to_string(), r), Some((d, r)) if d.ends_with('.') && d.trim_end_matches('.').parse::<u8>().is_ok() => (d.to_string(), r), _ => (String::new(), t) };
+                    let (dot, t) = match t.split_once(' ') { Some(("-" | "*" | "+", r)) => ("\u{2022}".to_string(), r), Some((d, r)) if d.ends_with('.') && d.trim_end_matches('.').parse::<u8>().is_ok() => (d.to_string(), r), _ => (String::new(), t) };
                     div().flex().gap(px(8.)).pl(px((l.len() - l.trim_start().len()).min(6) as f32 * 6.)).child(div().flex_none().w(px(16.)).text_color(rgb(MUTED)).child(dot)).child(div().flex_1().min_w_0().child(prose(t)))
                 })).into_any_element());
             } else { out.push(prose(p)); }

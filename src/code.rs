@@ -4,7 +4,7 @@ use crate::find::Near;
 use crate::graph::Graph;
 use crate::live::{self, Event, Trace};
 use crate::serve::{Index, Project};
-use crate::ui::{AMBER, BASE, DISPLAY, Deck, IVORY, MUTED, ORANGE, RAISED, RED, SANS, SHEET, SOFT, button, dist, dot, fact, icon, quiet, tokens};
+use crate::ui::{AMBER, DISPLAY, Deck, IVORY, MUTED, ORANGE, RAISED, RED, SANS, SHEET, SOFT, button, dist, dot, fact, icon, quiet, tokens};
 use gpui::{
     AnyElement, App, Bounds, Context, FontWeight, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, Pixels, Point, Role, ScrollEvent, ScrollStrategy, SharedString, TextRun, UniformListScrollHandle, Window, canvas, div, font,
     point, prelude::*, px, rgb, rgba, size, uniform_list,
@@ -346,7 +346,9 @@ impl Deck {
                     let k = if !live(i) { 0.12 } else if mark.is_some() { 1. } else { 0.3 + 0.6 * z };
                     let k = match hurt.get(&i) { Some(d) => 1.15 - 0.25 * *d as f32, None => k };
                     let r = (1.5 + (used_by[i].len() as f32).sqrt() * 0.72).min(8.) * (0.7 + 0.6 * z) * cam.zoom.sqrt().min(2.4);
-                    let r = if mark.is_some() { r.max(3.4) } else { r };
+                    // Large projects: smaller, quieter dots, so folders look like clouds and not like balls. Coming closer brings them back.
+                    let thin = ((700. / graph.files.len().max(1) as f32).sqrt() * cam.zoom).clamp(0.3, 1.);
+                    let (r, k) = if mark.is_some() || hurt.contains_key(&i) || sel == Some(i) { (r.max(3.4), k) } else { ((r * thin).max(0.7), k * (0.55 + 0.45 * thin)) };
                     if sel == Some(i) { window.paint_quad(dot(p, r + 4.5, IVORY)); window.paint_quad(dot(p, r + 3., SHEET)); }
                     match mark.and_then(|m| m.1) {
                         // Suggested only: an open ring, because Claude has not looked yet.
@@ -373,7 +375,7 @@ impl Deck {
                     let area = Bounds::new(at, size(wide, px(big + 5.)));
                     if !b.contains(&area.origin) || !b.contains(&area.bottom_right()) || taken.iter().any(|t| t.intersects(&area)) { return; }
                     // A veil under the name, so dots and lines do not run through the letters.
-                    window.paint_quad(gpui::fill(Bounds::new(at - point(px(3.), px(0.)), size(px(s.chars().count() as f32 * big * 0.53 + 6.), px(big + 6.))), rgba((SHEET << 8) | 0xb0)).corner_radii(px(4.)));
+                    window.paint_quad(gpui::fill(Bounds::new(at - point(px(3.), px(0.)), size(px(s.chars().count() as f32 * big * 0.49 + 6.), px(big + 6.))), rgba((SHEET << 8) | 0xb0)).corner_radii(px(4.)));
                     taken.push(write(s, at, big, family, color, window, cx));
                 };
                 // Names, the most useful first: the file under the pointer, Claude's last steps, then folders, then files once there is room.
@@ -421,7 +423,8 @@ impl Deck {
                 .child(div().flex_none().size(px(7.)).rounded_full().map(|e| match trace { _ if on => e.bg(rgb(ORANGE)), Some(Trace::Read | Trace::Changed) => e.bg(rgb(AMBER)), Some(_) => e.border_1().border_color(rgb(SOFT)), None => e.bg(rgb(0x4a443c)) }))
                 .child(div().flex_1().min_w_0().flex().flex_col().child(div().truncate().text_size(px(13.)).text_color(rgb(IVORY)).child(name.to_string())).child(div().truncate().text_size(px(11.5)).text_color(rgb(MUTED)).child(if dir.is_empty() { "project folder".into() } else { dir.to_string() })))
                 .child(div().flex_none().text_size(px(11.5)).text_color(rgb(if trace.is_some_and(|t| t != Trace::Suggested) { AMBER } else { MUTED })).child(if what.is_empty() { self.code.used_by()[i].len().to_string() } else { what.to_string() })))
-            .on_click(cx.listener(move |d, e: &gpui::ClickEvent, _, cx| { let i = d.code.rows[ix]; if d.code.cursor != ix { d.pick_file(i, cx); d.code.by_hand(); d.code.fly(i, 2.2); } if e.click_count() > 1 { d.code.toggle(path.clone()); } cx.notify() })).into_any_element()
+            .on_click(cx.listener(move |d, e: &gpui::ClickEvent, _, cx| { let i = d.code.rows[ix]; if d.code.cursor != ix { d.pick_file(i, cx); d.code.by_hand(); d.code.fly(i, 2.2); }
+                if e.click_count() > 1 { d.code.toggle(path.clone()); } cx.notify() })).into_any_element()
     }
 
     fn file_info(&self, i: usize, cx: &mut Context<Self>) -> AnyElement {
@@ -442,7 +445,7 @@ impl Deck {
         let mut at = String::new();
         let crumbs: Vec<(String, String)> = f.path.split('/').rev().skip(1).collect::<Vec<_>>().into_iter().rev().map(|s| { at = format!("{at}{s}/"); (s.to_string(), at.clone()) }).collect();
         let act = |id: &'static str, label: &'static str| quiet(button(id, label)).h(px(28.)).px(px(10.)).text_size(px(12.)).child(label);
-        div().id("file-info").flex_none().max_h(px(340.)).overflow_y_scroll().p(px(18.)).flex().flex_col().gap(px(12.)).bg(rgb(BASE)).rounded_t(px(12.)).rounded_br(px(12.))
+        div().id("file-info").flex_none().max_h(px(300.)).overflow_y_scroll().mx(px(8.)).mb(px(8.)).p(px(14.)).flex().flex_col().gap(px(12.)).bg(rgb(0x231f1b)).rounded(px(10.))
             .child(div().flex().flex_col().gap(px(2.))
                 .child(div().flex().items_center().gap(px(6.)).child(div().flex_1().min_w_0().truncate().font_family(*DISPLAY).font_weight(FontWeight::SEMIBOLD).text_size(px(18.)).child(name(&f.path)))
                     .children([("back", "\u{e72b}", "Back", c.past.is_empty(), true), ("ahead", "\u{e72a}", "Forward", c.ahead.is_empty(), false)].map(|(id, code, label, none, back)| div().id(id).role(Role::Button).aria_label(label).tab_stop(true).focusable().flex_none().size(px(26.)).flex().items_center().justify_center().rounded(px(6.)).border_1().border_color(rgba(0)).focus_visible(|s| s.border_color(rgb(AMBER)))
@@ -476,14 +479,15 @@ impl Deck {
                 .child(div().absolute().left(px(20.)).bottom(px(14.)).flex().items_center().gap(px(16.)).text_size(px(12.)).text_color(rgb(MUTED))
                     .children([(ORANGE, "Your focus", true), (AMBER, "Used by Claude", true), (SOFT, "Suggested to Claude", false)].map(|(c, n, full)| div().flex_none().flex().items_center().gap(px(6.)).child(div().size(px(7.)).rounded_full().map(|e| if full { e.bg(rgb(c)) } else { e.border_1().border_color(rgb(c)) })).child(n)))))
             .child(div().w(px(320.)).flex_none().flex().flex_col().font_family(*SANS)
-                .child(div().px(px(18.)).pt(px(16.)).pb(px(10.)).flex().items_start().gap(px(8.))
-                    .child(div().flex_1().min_w_0().child(div().truncate().font_family(*DISPLAY).text_size(px(18.)).font_weight(FontWeight::SEMIBOLD).child(folder)).child(div().text_size(px(12.)).text_color(rgb(MUTED)).child(format!("{} files, {links} imports", g.files.len()))).when(!left.is_empty(), |e| e.child(div().text_size(px(12.)).text_color(rgb(MUTED)).child(left))))
+                .child(div().px(px(18.)).pt(px(16.)).pb(px(4.)).flex().items_center().gap(px(8.))
+                    .child(div().flex_1().min_w_0().child(div().truncate().font_family(*DISPLAY).text_size(px(18.)).font_weight(FontWeight::SEMIBOLD).child(folder)))
                     .child(self.chip("scope".into(), "Index".into(), self.code.scope).aria_label("Choose what the index holds").on_click(cx.listener(|d, _, _, cx| { d.code.scope = !d.code.scope; cx.notify() })))
                     .child(self.chip("folder".into(), "Folder".to_string(), c.chosen.is_some()).on_click(cx.listener(|_, _, _, cx| {
                         let pick = cx.prompt_for_paths(gpui::PathPromptOptions { files: false, directories: true, multiple: false, prompt: Some("Show this project".into()) });
                         cx.spawn(async move |this, cx| { if let Ok(Ok(Some(v))) = pick.await && let Some(p) = v.into_iter().next() { this.update(cx, |d, cx| { d.code.chosen = Some(p.clone()); d.open_code(p, cx) }).ok(); } }).detach();
                     })))
                     .child(self.chip("touched".into(), format!("Used {used}"), c.only_touched).on_click(cx.listener(|d, _, _, cx| { d.code.only_touched = !d.code.only_touched; d.code.cursor = 0; d.refresh_code(cx) }))))
+                .child(div().flex_none().px(px(18.)).pb(px(8.)).truncate().text_size(px(12.)).text_color(rgb(MUTED)).child(format!("{} files, {links} imports{}", g.files.len(), if left.is_empty() { left } else { format!(", {left}") })))
                 .when(c.scope, |e| e.child(self.scope_card(cx)))
                 .child(div().id("files").role(Role::ListBox).aria_label("Files").flex_1().min_h_0().py(px(4.)).map(|e| if c.rows.is_empty() && c.narrowed { e.child(div().px(px(18.)).text_size(px(13.)).text_color(rgb(MUTED)).child(if c.only_touched { "Claude has not used a file of this project in this session." } else { "No file matches. Try another word of the task." })) }
                     else { e.child(uniform_list("file-rows", c.rows.len(), cx.processor(|d: &mut Self, r: std::ops::Range<usize>, _, cx| r.map(|i| d.file_row(i, cx)).collect::<Vec<_>>())).track_scroll(&c.list).size_full()) }))

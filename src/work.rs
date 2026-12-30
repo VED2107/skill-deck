@@ -213,7 +213,7 @@ impl Deck {
     pub fn workspace(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let tabs: Vec<(usize, String, Runs, Option<Option<i32>>, u32)> = cx.default_global::<Tabs>().all.iter().map(|t| (t.id, t.title.clone(), t.runs.clone(), t.ended, t.pid)).collect();
         self.work.shown.retain(|i| tabs.iter().any(|t| t.0 == *i));
-        for i in self.work.shown.clone() { if !self.work.views.contains_key(&i) { let v = cx.new(|cx| TermView::new(i, window, cx)); self.work.views.insert(i, v); } }
+        for i in self.work.shown.clone() { self.work.views.entry(i).or_insert_with(|| cx.new(|cx| TermView::new(i, window, cx))); }
         let reading = self.work.reading.clone().filter(|_| !self.work.fresh);
         let away: Vec<(String, String, bool)> = self.sessions.iter().filter(|s| !tabs.iter().any(|t| t.4 == s.pid)).map(|s| (s.id.clone(), s.name.clone(), s.status == "busy")).collect();
         // The conversation of the session in the terminal on screen, for the switch between the two.
